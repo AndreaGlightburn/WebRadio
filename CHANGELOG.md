@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3 — 2026-11-30
+
+**Dove trasmette la radio**
+- Nel player il nome della stazione (con l'icona 📍) è toccabile: apre il mappamondo centrato sulla radio, con il paese evidenziato e regione/paese scritti sotto il globo. Stesso comportamento per il pulsante 📍 della mappa.
+- Se la radio ha la posizione registrata: indicatore sul punto esatto. Se è registrato solo il paese: anello tratteggiato al centro del paese e la dicitura «posizione indicativa».
+- Pulsante «Tutte le radio: <paese>» per passare all'elenco di quel paese.
+- Libreria mappa: aggiunti `geoCentroid` e `geoBounds`. Cache service worker `webradio-1.3`.
+
+**Test**: automatici in Chrome headless con stazioni simulate (una con coordinate a Milano, una con solo il paese Brasile): mappa, testi e pulsante corretti, nessun errore JavaScript. Non eseguiti: prova su telefono.
+
+**File modificati:** `src/index.src.html`, `index.html`, `tools/geo.min.js`, `sw.js`, `CHANGELOG.md`.
+
 ## 1.2 — 2026-11-30
 
 **Correzione urgente T01 — service worker**

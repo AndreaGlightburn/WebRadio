@@ -119,7 +119,10 @@ ul.list{list-style:none;margin:0;padding:0}
   background:var(--panel);border-top:1px solid var(--amber);box-shadow:0 -8px 30px rgba(0,0,0,.35)}
 .player[hidden]{display:none}
 .p-in{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:8px}
-.p-meta{flex:1;min-width:0}
+.p-meta{flex:1;min-width:0;display:block;text-align:left;border-radius:8px;padding:2px 4px;margin:-2px 0}
+.p-meta:hover{background:var(--bg2)}
+.p-meta>span{display:block}
+.pin{width:13px;height:13px;fill:var(--amber);vertical-align:-1px;margin-right:4px}
 .p-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p-status{font:12px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p-status.err{color:var(--red)}
@@ -300,10 +303,10 @@ dialog a{color:var(--amber)}
 <section class="player" id="player" hidden aria-label="Riproduzione">
   <div class="wrap p-in">
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="p-meta">
-      <div class="p-name" id="pName"></div>
-      <div class="p-status" id="pStatus" aria-live="polite"></div>
-    </div>
+    <button type="button" class="p-meta" id="pWhere" aria-label="Mostra sul mappamondo da dove trasmette">
+      <span class="p-name"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2" fill="var(--panel)"/></svg><span id="pName"></span></span>
+      <span class="p-status" id="pStatus" aria-live="polite"></span>
+    </button>
     <input class="vol" id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
     <button class="p-btn sm" id="pSong" aria-label="Che brano è? Come riconoscerlo">
       <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
@@ -356,7 +359,7 @@ dialog a{color:var(--amber)}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.2 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.3 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>
@@ -438,7 +441,7 @@ function slim(s) {
     stationuuid: str(s.stationuuid, 64), name: str(s.name, 160).trim() || 'Radio senza nome',
     url: str(s.url, 1000), url_resolved: str(s.url_resolved, 1000), homepage: str(s.homepage, 500),
     favicon: str(s.favicon, 500), tags: str(s.tags, 200), country: str(s.country, 80),
-    countrycode: str(s.countrycode, 2).toUpperCase(), codec: str(s.codec, 12),
+    countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), codec: str(s.codec, 12),
     bitrate: Number(s.bitrate) || 0, hls: Number(s.hls) ? 1 : 0,
     clickcount: Number(s.clickcount) || 0,
     geo_lat: geoNum(s.geo_lat, 90), geo_long: geoNum(s.geo_long, 180)
@@ -944,7 +947,7 @@ const countryCounts = new Map();
 let maxCount = 0;
 let countryFeats = [], borderMesh = null, grat = null, proj = null, mapReady = false, drawQueued = false;
 let rot = [-12, -40], zoom = 1, cw = 0, ch = 0, dpr = 1, cssC = {};
-let mapPoints = [], pick = null, pickCountry = null, mapLoading = false, mapError = false, mapReq = 0, tween = 0;
+let mapPoints = [], pick = null, pickCountry = null, focus = null, mapLoading = false, mapError = false, mapReq = 0, tween = 0;
 const canvas = $('#globe');
 const ctx = canvas.getContext('2d');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1025,6 +1028,11 @@ function drawMap() {
     const p = proj([current.geo_long, current.geo_lat]);
     ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, Math.PI * 2); ctx.strokeStyle = cssC.amber; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, Math.PI * 2); ctx.fillStyle = cssC.ink; ctx.fill();
+  } else if (focus && focus.approx && current && focus.id === current.stationuuid && isVisible(focus.lon, focus.lat)) {
+    // solo il paese è noto: anello tratteggiato al centro del paese
+    const p = proj([focus.lon, focus.lat]);
+    ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, Math.PI * 2);
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = cssC.amber; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
   }
 }
 
@@ -1144,10 +1152,34 @@ function mapTap(x, y) {
 
 $('#zIn').addEventListener('click', () => { const c = centerLL(); flyTo(c[0], c[1], clamp(zoom * 1.8, .8, 16)); });
 $('#zOut').addEventListener('click', () => { const c = centerLL(); flyTo(c[0], c[1], clamp(zoom / 1.8, .8, 16)); });
-$('#gNow').addEventListener('click', () => {
-  if (current && hasGeo(current)) flyTo(current.geo_long, current.geo_lat, Math.max(zoom, 3));
-  else toast(current ? 'Questa radio non ha una posizione registrata.' : 'Nessuna radio in ascolto.');
-});
+/* porta il mappamondo sulla radio: posizione esatta se registrata, altrimenti il centro del suo paese */
+function showOnMap(st) {
+  if (!st) return toast('Nessuna radio in ascolto.');
+  if (view !== 'map') { view = 'map'; window.scrollTo(0, 0); render(); }
+  if (!mapReady) return;
+  const cc = st.countrycode;
+  const feat = cc ? countryFeats.find(f => f.properties.a === cc) || null : null;
+  let lon, lat, z, approx = false;
+  if (hasGeo(st)) { lon = st.geo_long; lat = st.geo_lat; z = Math.max(zoom, 4); }
+  else if (feat) {
+    [lon, lat] = GEO.geoCentroid(feat);
+    const b = GEO.geoBounds(feat);
+    let w = b[1][0] - b[0][0]; if (w < 0) w += 360;
+    z = clamp(110 / Math.max(w, b[1][1] - b[0][1], 1), 1, 8);
+    approx = true;
+  } else { toast('Per questa radio non è indicato da dove trasmette.'); return; }
+  focus = { lon, lat, approx, id: st.stationuuid };
+  pickCountry = feat; pick = null;
+  const btn = $('#mapCountry');
+  btn.hidden = !(cc && countryCounts.get(cc));
+  if (cc) { btn.textContent = 'Tutte le radio: ' + countryName(cc); btn.dataset.cc = cc; }
+  const place = (flag(cc) + ' ' + [st.state, countryName(cc, st.country)].filter(Boolean).join(', ')).trim();
+  mapInfoText(['📍 ', el('b', null, st.name), ' · ' + place,
+    approx ? ' — posizione indicativa: per questa radio è registrato solo il paese.' : '']);
+  flyTo(lon, lat, z);
+}
+$('#gNow').addEventListener('click', () => showOnMap(current));
+$('#pWhere').addEventListener('click', () => showOnMap(current));
 $('#gNear').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Posizione non disponibile su questo dispositivo.');
   toast('Cerco la tua posizione…');
