@@ -138,7 +138,10 @@ ul.list{list-style:none;margin:0;padding:0}
 @keyframes eq{0%,100%{height:20%}50%{height:100%}}
 .vol{display:none;width:90px;accent-color:var(--amber)}
 @media (min-width:600px){.vol{display:block}}
-@media (max-width:379px){.p-btn.sm.nav{display:none}}
+@media (max-width:419px){.p-btn.sm.nav{display:none}}
+.steps{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--dim)}
+.steps li{margin:4px 0}
+.steps b{color:var(--ink)}
 
 /* ── schede in basso ─────────────────────── */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-top:1px solid var(--line);
@@ -302,6 +305,9 @@ dialog a{color:var(--amber)}
       <div class="p-status" id="pStatus" aria-live="polite"></div>
     </div>
     <input class="vol" id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+    <button class="p-btn sm" id="pSong" aria-label="Che brano è? Come riconoscerlo">
+      <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+    </button>
     <button class="p-btn sm" id="pSleep" aria-label="Timer di spegnimento">
       <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-1-.1-1.4A6.5 6.5 0 0 1 12.4 3.1L12 3z"/></svg>
     </button>
@@ -350,9 +356,33 @@ dialog a{color:var(--amber)}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.1 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.2 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSong" aria-labelledby="dlgSongT">
+  <h2 id="dlgSongT">Che brano è?</h2>
+  <p>Questa radio non invia il titolo in un formato che l'app può leggere. Puoi riconoscerlo con Shazam senza interrompere l'ascolto.</p>
+  <div id="songAndroid">
+    <h3>Android</h3>
+    <ol class="steps">
+      <li>Installa <b>Shazam</b> dal Play Store.</li>
+      <li>In Shazam apri <b>Libreria → Impostazioni</b>, attiva <b>Shazam from Pop-Up</b> e consenti <b>Mostra sopra altre app</b>.</li>
+      <li>Mentre la radio suona, tocca il pulsante flottante di Shazam: riconosce l'audio dell'app anche con le cuffie.</li>
+    </ol>
+  </div>
+  <div id="songIos">
+    <h3>iPhone e iPad</h3>
+    <ol class="steps">
+      <li>Aggiungi il controllo <b>Riconoscimento musica</b> (Shazam) al <b>Centro di Controllo</b>.</li>
+      <li>Mentre la radio suona, apri il Centro di Controllo e tocca l'icona di Shazam.</li>
+    </ol>
+  </div>
+  <p><a href="https://support.apple.com/HT211913" target="_blank" rel="noopener">Guida ufficiale di Shazam ↗</a></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="dlgSongClose">Chiudi</button>
   </div>
 </dialog>
 
@@ -1288,6 +1318,14 @@ for (const m of [15, 30, 60, 90]) {
   $('#sleepOpts').append(b);
 }
 $('#pSleep').addEventListener('click', () => { sleepText(); openDialog($('#dlgSleep')); });
+$('#pSong').addEventListener('click', () => {
+  // istruzioni della piattaforma in uso per prime
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const a = $('#songAndroid'), i = $('#songIos');
+  if (ios) a.before(i); else i.before(a);
+  openDialog($('#dlgSong'));
+});
+$('#dlgSongClose').addEventListener('click', () => closeDialog($('#dlgSong')));
 $('#sleepOff').addEventListener('click', () => { setSleep(0); closeDialog($('#dlgSleep')); });
 $('#dlgSleepClose').addEventListener('click', () => closeDialog($('#dlgSleep')));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) closeDialog(d); }));
