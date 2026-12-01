@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 — 2026-12-01
+- La finestra «Apri in VLC / Apri nel browser / Copia indirizzo» ora compare per **ogni** radio che non parte, non solo per quelle dichiarate http (Radio24 aveva un indirizzo https che non rispondeva al browser). Testo diverso secondo la causa; toccando il nome nel player si riapre.
+- Link VLC corretto anche per indirizzi https.
+- Indirizzi `.pls`/`.m3u`: l'app prova a leggere la playlist e a riprodurre gli stream che contiene (quando il server lo consente al browser).
+- Cache `webradio-1.4.1`.
+
+**Test** automatici (pagina in https, archivio e playlist simulati): finestra aperta al fallimento, link VLC con schema giusto, test della 1.4 ripetuti senza regressioni. Non eseguiti: prova con Radio24 reale su telefono.
+
 ## 1.4 — 2026-12-01
 - **Ricerca per nome**: se con il paese o il genere scelti non trova nulla, ripete da sola la ricerca in tutto il mondo e lo dice con un avviso (es. «Radio Radicale» cercata con il filtro Portogallo attivo).
 - **Radio solo http** (es. Radio 24, server shoutcast2.radio24.it): nell'elenco hanno l'etichetta rossa HTTP; se non partono si apre una finestra con «Apri in VLC» (Android), «Apri nel browser» e «Copia indirizzo». Toccando il nome nel player la finestra si riapre. Dentro una pagina https il browser blocca l'audio http: non è risolvibile senza un servizio esterno.

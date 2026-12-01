@@ -369,7 +369,7 @@ a.btn[hidden]{display:none}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.4 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.4.1 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>
@@ -401,7 +401,7 @@ a.btn[hidden]{display:none}
 
 <dialog id="dlgHttp" aria-labelledby="dlgHttpT">
   <h2 id="dlgHttpT">Radio con collegamento non protetto</h2>
-  <p><b id="httpName"></b> trasmette solo in <b>http</b>. I browser bloccano questo tipo di audio dentro le app web sicure come questa, quindi qui non può suonare.</p>
+  <p><b id="httpName"></b><span id="httpWhy"></span></p>
   <p>Puoi ascoltarla fuori dall'app:</p>
   <div class="row">
     <a class="btn small" id="httpVlc" href="#" rel="noopener">Apri in VLC</a>
@@ -564,8 +564,8 @@ let view = 'explore';
 let query = '';
 let results = [], seen = new Set(), offset = 0, done = false, loading = false, reqId = 0;
 let current = null, queue = [];
-let widened = false;
-let httpFail = null;   // radio appena fallita perché solo http: { id, url }   // ricerca per nome allargata a tutto il mondo
+let widened = false;   // ricerca per nome allargata a tutto il mondo
+let extFail = null;   // radio appena fallita: { id, url, insecure } per proporre un lettore esterno
 
 const savePrefs = () => store.set('prefs', prefs);
 const isFav = id => favs.some(f => f.stationuuid === id);
@@ -853,7 +853,7 @@ function play(st, source) {
   queueDraw();
   addRecent(st);
   if (view === 'recent') render();
-  httpFail = null;
+  extFail = null;
   tryList = candidates(st); tryIdx = 0;
   wantPlaying = true;
   attempt(++playToken);
@@ -861,11 +861,27 @@ function play(st, source) {
   api('url/' + encodeURIComponent(st.stationuuid)).catch(() => {});
 }
 
+async function resolvePlaylist(url) {
+  try {
+    const r = await fetchT(url, 6000);
+    if (!r.ok) return [];
+    const txt = (await r.text()).slice(0, 20000);
+    return [...txt.matchAll(/https?:\/\/[^\s"'<>]+/g)].map(m => m[0]).filter(u => !/\.(pls|m3u)(\?|$)/i.test(u)).slice(0, 4);
+  } catch (e) { return []; }   // spesso il server non lo permette al browser (CORS)
+}
 async function attempt(token) {
   killHls();
   const url = tryList[tryIdx];
   if (!url) return failed(token);
   setStatus('loading', 'Sintonia in corso…');
+  if (/\.(pls|m3u)(\?|$)/i.test(url)) {
+    // file playlist: il lettore audio non lo legge, si estraggono gli indirizzi dello stream
+    const inner = await resolvePlaylist(url);
+    if (token !== playToken) return;
+    const add = inner.map(u => location.protocol === 'https:' && /^http:/i.test(u) ? 'https:' + u.slice(5) : u).filter(u => !tryList.includes(u));
+    tryList.splice(tryIdx + 1, 0, ...add);
+    return nextCandidate(token);
+  }
   const isHls = current.hls || /\.m3u8(\?|$)/i.test(url);
   try {
     if (isHls && !audio.canPlayType('application/vnd.apple.mpegurl')) {
@@ -901,16 +917,30 @@ function failed(token, msg) {
   const plain = current && [current.url_resolved, current.url].map(safeUrl).find(u => /^http:/i.test(u));
   const insecure = location.protocol === 'https:' && !!plain;
   setStatus('error', msg || (insecure ? 'Solo http: tocca qui per ascoltarla fuori dall\'app' : 'Radio non raggiungibile in questo momento'));
-  if (!msg && insecure) { httpFail = { id: current.stationuuid, url: plain }; showHttpDialog(current, plain); }
+  if (!msg && current) {
+    const url = plain || [current.url, current.url_resolved].map(safeUrl).find(Boolean);
+    if (url) {
+      extFail = { id: current.stationuuid, url, insecure };
+      if (!insecure) setStatus('error', 'Non parte qui: tocca il nome per aprirla in VLC o nel browser');
+      showHttpDialog(current, url, insecure);
+    }
+  }
 }
-function showHttpDialog(st, url) {
+function showHttpDialog(st, url, insecure) {
+  $('#dlgHttpT').textContent = insecure ? 'Radio con collegamento non protetto' : 'Questa radio non parte nell\'app';
+  $('#httpWhy').textContent = insecure
+    ? ' trasmette solo in http. I browser bloccano questo tipo di audio dentro le app web sicure come questa, quindi qui non può suonare.'
+    : ' non è partita: il server non risponde al browser o usa un formato che il browser non legge. Spesso un lettore esterno la riproduce lo stesso.';
   $('#httpName').textContent = st.name;
   $('#httpUrl').textContent = url;
   $('#httpOpen').href = url;
   const android = /Android/i.test(navigator.userAgent);
   const vlc = $('#httpVlc');
   vlc.hidden = !android;
-  if (android) vlc.href = 'intent://' + url.replace(/^http:\/\//i, '') + '#Intent;scheme=http;package=org.videolan.vlc;type=audio/*;end';
+  if (android) {
+    const m = url.match(/^(https?):\/\/(.*)$/i);
+    vlc.href = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() + ';package=org.videolan.vlc;type=audio/*;end';
+  }
   openDialog($('#dlgHttp'));
 }
 function stop() {
@@ -1234,7 +1264,7 @@ function showOnMap(st) {
 }
 $('#gNow').addEventListener('click', () => showOnMap(current));
 $('#pWhere').addEventListener('click', () => {
-  if (httpFail && current && httpFail.id === current.stationuuid) showHttpDialog(current, httpFail.url);
+  if (extFail && current && extFail.id === current.stationuuid) showHttpDialog(current, extFail.url, extFail.insecure);
   else showOnMap(current);
 });
 $('#gNear').addEventListener('click', () => {
