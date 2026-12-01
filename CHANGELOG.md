@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1 — 2026-12-01
+- Corretto: l'ultima radio di ogni elenco restava nascosta sotto player e barra in basso. La regola `.wrap` azzerava lo spazio in fondo previsto per `main`; ora la regola è `main.wrap`. Verificato in automatico (400×800, player aperto): ultima riga e messaggio «Fine dell'elenco» visibili sopra il player. Cache `webradio-1.3.1`.
+
 ## 1.3 — 2026-11-30
 
 **Dove trasmette la radio**
