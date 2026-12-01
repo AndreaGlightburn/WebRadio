@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4 — 2026-12-01
+- **Ricerca per nome**: se con il paese o il genere scelti non trova nulla, ripete da sola la ricerca in tutto il mondo e lo dice con un avviso (es. «Radio Radicale» cercata con il filtro Portogallo attivo).
+- **Radio solo http** (es. Radio 24, server shoutcast2.radio24.it): nell'elenco hanno l'etichetta rossa HTTP; se non partono si apre una finestra con «Apri in VLC» (Android), «Apri nel browser» e «Copia indirizzo». Toccando il nome nel player la finestra si riapre. Dentro una pagina https il browser blocca l'audio http: non è risolvibile senza un servizio esterno.
+- **Speciali**: filtro per paese, valido per tutte le categorie. Viabilità cerca anche per nome (isoradio, traffico, viabilità, traffic, verkehr, trafic) e per le etichette italiane traffico/viabilità/infomobilità. Al massimo 2 richieste alla volta verso l'archivio.
+- Cache `webradio-1.4`.
+
+**Test** automatici (Chrome headless, pagina servita in https, archivio simulato): ricerca allargata, etichetta HTTP, finestra con link VLC su Android, filtro paese nelle Speciali (14 richieste tutte con paese IT, massimo 2 in parallelo), nessun errore JavaScript. Non eseguiti: prove con l'archivio vero e su telefono.
+
 ## 1.3.1 — 2026-12-01
 - Corretto: l'ultima radio di ogni elenco restava nascosta sotto player e barra in basso. La regola `.wrap` azzerava lo spazio in fondo previsto per `main`; ora la regola è `main.wrap`. Verificato in automatico (400×800, player aperto): ultima riga e messaggio «Fine dell'elenco» visibili sopra il player. Cache `webradio-1.3.1`.
 

@@ -196,6 +196,12 @@ dialog a{color:var(--amber)}
 .cat b{font-size:15px}
 .cat small{font-size:12px;color:var(--dim);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cat .cn{font:11px var(--mono);color:var(--amber);min-height:13px}
+a.btn,dialog a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+a.btn[hidden]{display:none}
+.tech .warn{color:var(--red);font-weight:700}
+.sp-filter{display:flex;gap:8px;align-items:center;margin-top:12px}
+.sp-filter label{font-size:13px;color:var(--dim);white-space:nowrap}
+.sp-filter select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px}
 .note{font-size:12px;color:var(--faint);margin:10px 0 0;line-height:1.45}
 .ext{margin-top:26px}
 .ext h2{margin:0 0 4px;font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
@@ -275,6 +281,10 @@ dialog a{color:var(--amber)}
     </div>
   </section>
   <section id="specialView" hidden>
+    <div class="sp-filter">
+      <label for="spCountry">Paese</label>
+      <select id="spCountry"><option value="">Tutto il mondo</option></select>
+    </div>
     <div class="cats" id="cats"></div>
     <p class="note">Sono stream inseriti dalla comunità in Radio Browser, quindi la copertura varia. Gli stream di LiveATC e Broadcastify sono esclusi perché i loro termini non ne permettono l'uso in altre app: li trovi tra le fonti esterne qui sotto.</p>
   </section>
@@ -359,7 +369,7 @@ dialog a{color:var(--amber)}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.3 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.4 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>
@@ -386,6 +396,21 @@ dialog a{color:var(--amber)}
   <p><a href="https://support.apple.com/HT211913" target="_blank" rel="noopener">Guida ufficiale di Shazam ↗</a></p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgSongClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHttp" aria-labelledby="dlgHttpT">
+  <h2 id="dlgHttpT">Radio con collegamento non protetto</h2>
+  <p><b id="httpName"></b> trasmette solo in <b>http</b>. I browser bloccano questo tipo di audio dentro le app web sicure come questa, quindi qui non può suonare.</p>
+  <p>Puoi ascoltarla fuori dall'app:</p>
+  <div class="row">
+    <a class="btn small" id="httpVlc" href="#" rel="noopener">Apri in VLC</a>
+    <a class="btn small" id="httpOpen" href="#" target="_blank" rel="noopener">Apri nel browser</a>
+    <button class="btn small" id="httpCopy" type="button">Copia indirizzo</button>
+  </div>
+  <p id="httpUrl" style="word-break:break-all;font:12px var(--mono)"></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="dlgHttpClose">Chiudi</button>
   </div>
 </dialog>
 
@@ -452,6 +477,8 @@ function geoNum(v, lim) {
   const n = Number(v);
   return Number.isFinite(n) && Math.abs(n) <= lim ? n : null;
 }
+/* su pagina https uno stream solo http non può suonare (mixed content) */
+const httpOnly = s => location.protocol === 'https:' && !!(s.url || s.url_resolved) && !/^https:/i.test(s.url_resolved || '') && !/^https:/i.test(s.url || '');
 const hasGeo = s => s && s.geo_lat != null && s.geo_long != null && !(s.geo_lat === 0 && s.geo_long === 0);
 
 /* LiveATC e Broadcastify vietano l'uso dei loro stream in app di terzi: si escludono */
@@ -537,6 +564,8 @@ let view = 'explore';
 let query = '';
 let results = [], seen = new Set(), offset = 0, done = false, loading = false, reqId = 0;
 let current = null, queue = [];
+let widened = false;
+let httpFail = null;   // radio appena fallita perché solo http: { id, url }   // ricerca per nome allargata a tutto il mondo
 
 const savePrefs = () => store.set('prefs', prefs);
 const isFav = id => favs.some(f => f.stationuuid === id);
@@ -575,6 +604,7 @@ function rowNode(st, source) {
   const tags = st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', ');
   meta.append(el('span', 'sub', [where, tags].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
   const tech = el('span', 'tech');
+  if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
   tech.append(el('span', null, st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
   if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
   main.append(logoNode(st), meta, tech);
@@ -663,15 +693,15 @@ function searchParams(off) {
   const p = { limit: PAGE, offset: off, hidebroken: 'true', order: prefs.order,
     reverse: prefs.order === 'name' ? 'false' : 'true' };
   if (query) p.name = query;
-  if (prefs.cc) p.countrycode = prefs.cc;
-  if (prefs.tag) p.tag = prefs.tag;
+  if (prefs.cc && !widened) p.countrycode = prefs.cc;
+  if (prefs.tag && !widened) p.tag = prefs.tag;
   if (prefs.httpsOnly) p.is_https = 'true';
   return p;
 }
 
 async function loadPage(reset) {
   if (reset) {
-    reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set();
+    reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set(); widened = false;
     if (view === 'explore') listEl.replaceChildren();
   }
   if (loading || done) return;
@@ -685,6 +715,12 @@ async function loadPage(reset) {
     offset += batch.length;
     if (batch.length < PAGE) done = true;
     const fresh = cleanList(batch, seen);
+    if (!fresh.length && !results.length && offset === batch.length && query && !widened && (prefs.cc || prefs.tag)) {
+      // nessun risultato nel paese/genere scelto: si riprova in tutto il mondo
+      widened = true; offset = 0; done = false; loading = false;
+      toast('Nessun risultato con i filtri attivi: cerco «' + query + '» in tutto il mondo.');
+      return loadPage(false);
+    }
     results.push(...fresh);
     loading = false;
     if (view === 'explore') {
@@ -817,6 +853,7 @@ function play(st, source) {
   queueDraw();
   addRecent(st);
   if (view === 'recent') render();
+  httpFail = null;
   tryList = candidates(st); tryIdx = 0;
   wantPlaying = true;
   attempt(++playToken);
@@ -860,8 +897,21 @@ function failed(token, msg) {
   wantPlaying = false;
   killHls();
   audio.removeAttribute('src'); try { audio.load(); } catch (e) { /* nulla da scaricare */ }
-  const insecure = location.protocol === 'https:' && current && !/^https:/i.test(safeUrl(current.url_resolved) || safeUrl(current.url));
-  setStatus('error', msg || (insecure ? 'Trasmette solo in HTTP: il browser la blocca' : 'Radio non raggiungibile in questo momento'));
+  // radio raggiungibile solo in http: niente da fare dentro l'app, si offre l'ascolto esterno
+  const plain = current && [current.url_resolved, current.url].map(safeUrl).find(u => /^http:/i.test(u));
+  const insecure = location.protocol === 'https:' && !!plain;
+  setStatus('error', msg || (insecure ? 'Solo http: tocca qui per ascoltarla fuori dall\'app' : 'Radio non raggiungibile in questo momento'));
+  if (!msg && insecure) { httpFail = { id: current.stationuuid, url: plain }; showHttpDialog(current, plain); }
+}
+function showHttpDialog(st, url) {
+  $('#httpName').textContent = st.name;
+  $('#httpUrl').textContent = url;
+  $('#httpOpen').href = url;
+  const android = /Android/i.test(navigator.userAgent);
+  const vlc = $('#httpVlc');
+  vlc.hidden = !android;
+  if (android) vlc.href = 'intent://' + url.replace(/^http:\/\//i, '') + '#Intent;scheme=http;package=org.videolan.vlc;type=audio/*;end';
+  openDialog($('#dlgHttp'));
 }
 function stop() {
   wantPlaying = false; playToken++;
@@ -934,6 +984,10 @@ async function loadCountries() {
     if (mine && mine.n > 0) frag.append(opt(mine));
     for (const c of all) if (c !== mine) frag.append(opt(c));
     sel.append(frag);
+    // stesso elenco per il filtro paese delle Speciali
+    const sp = $('#spCountry');
+    for (const o of sel.querySelectorAll('option[value]:not([value=""])')) sp.append(o.cloneNode(true));
+    if (prefs.spCc && byCode.has(prefs.spCc)) sp.value = prefs.spCc;
     if (prefs.cc && byCode.has(prefs.cc)) sel.value = prefs.cc;
     for (const c of all) { countryCounts.set(c.cc, c.n); maxCount = Math.max(maxCount, c.n); }
     queueDraw();
@@ -1179,7 +1233,10 @@ function showOnMap(st) {
   flyTo(lon, lat, z);
 }
 $('#gNow').addEventListener('click', () => showOnMap(current));
-$('#pWhere').addEventListener('click', () => showOnMap(current));
+$('#pWhere').addEventListener('click', () => {
+  if (httpFail && current && httpFail.id === current.stationuuid) showHttpDialog(current, httpFail.url);
+  else showOnMap(current);
+});
 $('#gNear').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Posizione non disponibile su questo dispositivo.');
   toast('Cerco la tua posizione…');
@@ -1217,11 +1274,26 @@ const SPECIALS = [
   { id: 'sw', icon: '🌐', name: 'Onde corte e SDR', desc: 'Ritrasmissioni da ricevitori e SDR',
     tags: ['shortwave', 'sdr', 'kurzwelle', 'onde corte', 'utility', 'numbers station'] },
   { id: 'traffic', icon: '🚗', name: 'Viabilità', desc: 'Notiziari sul traffico stradale',
-    tags: ['traffic', 'traffic news', 'isoradio', 'verkehr', 'traffic information'] }
+    tags: ['traffic', 'traffic news', 'isoradio', 'verkehr', 'traffic information', 'traffico', 'viabilità', 'infomobilità'],
+    names: ['isoradio', 'traffico', 'viabilità', 'traffic', 'verkehr', 'trafic'] }
 ];
 let specialCat = null, specialResults = [], specialLoading = false, specialError = false, specialReq = 0;
 const specialCache = new Map();
 
+/* esegue le funzioni asincrone con al massimo n in parallelo; risultati come Promise.allSettled */
+async function pool(jobs, n) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const i = next++;
+      try { out[i] = { status: 'fulfilled', value: await jobs[i]() }; }
+      catch (e) { out[i] = { status: 'rejected', reason: e }; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, jobs.length) }, worker));
+  return out;
+}
 function buildCats() {
   const box = $('#cats');
   for (const c of SPECIALS) {
@@ -1239,7 +1311,8 @@ function setCatCount(c, n) {
 async function openCat(c, force) {
   specialCat = c;
   $('#cats').querySelectorAll('.cat').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === c.id)));
-  const key = c.id + (prefs.httpsOnly ? ':s' : '');
+  const spCc = prefs.spCc || '';
+  const key = c.id + ':' + spCc + (prefs.httpsOnly ? ':s' : '');
   if (!force && specialCache.has(key)) {
     specialResults = specialCache.get(key); specialLoading = false; specialError = false;
     render(); return;
@@ -1247,12 +1320,12 @@ async function openCat(c, force) {
   const my = ++specialReq;
   specialResults = []; specialLoading = true; specialError = false;
   render();
-  const reqs = c.tags.map(tag => {
-    const p = { tag, tagExact: 'true', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 120 };
-    if (prefs.httpsOnly) p.is_https = 'true';
-    return api('stations/search', p);
-  });
-  const parts = await Promise.allSettled(reqs);
+  const base = { hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 120 };
+  if (prefs.httpsOnly) base.is_https = 'true';
+  if (spCc) base.countrycode = spCc;
+  const jobs = c.tags.map(tag => () => api('stations/search', Object.assign({ tag, tagExact: 'true' }, base)))
+    .concat((c.names || []).map(name => () => api('stations/search', Object.assign({ name }, base))));
+  const parts = await pool(jobs, 2);   // al massimo 2 richieste alla volta verso l'archivio
   if (my !== specialReq) return;
   specialLoading = false;
   if (parts.every(r => r.status === 'rejected')) { specialError = true; render(); return; }
@@ -1358,6 +1431,16 @@ $('#pSong').addEventListener('click', () => {
   openDialog($('#dlgSong'));
 });
 $('#dlgSongClose').addEventListener('click', () => closeDialog($('#dlgSong')));
+$('#dlgHttpClose').addEventListener('click', () => closeDialog($('#dlgHttp')));
+$('#httpCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#httpUrl').textContent); toast('Indirizzo copiato.'); }
+  catch (e) { toast('Copia non riuscita: tieni premuto l\'indirizzo per copiarlo.'); }
+});
+$('#spCountry').addEventListener('change', e => {
+  prefs.spCc = e.target.value; savePrefs();
+  document.querySelectorAll('#cats .cn').forEach(n => { n.textContent = ''; });
+  if (specialCat) openCat(specialCat);
+});
 $('#sleepOff').addEventListener('click', () => { setSleep(0); closeDialog($('#dlgSleep')); });
 $('#dlgSleepClose').addEventListener('click', () => closeDialog($('#dlgSleep')));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) closeDialog(d); }));
