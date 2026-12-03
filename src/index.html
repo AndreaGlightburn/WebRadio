@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Etere — le webradio del mondo</title>
+<meta name="description" content="Ascolta le webradio di tutto il mondo: ricerca per nome, paese e genere, preferiti e timer di spegnimento.">
+<meta name="theme-color" content="#16120e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Etere">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316120e'/%3E%3Cg fill='none' stroke='%23ffb14a' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M20 44a17 17 0 0 1 0-24'/%3E%3Cpath d='M44 20a17 17 0 0 1 0 24'/%3E%3Cpath d='M12 52a28 28 0 0 1 0-40' opacity='.45'/%3E%3Cpath d='M52 12a28 28 0 0 1 0 40' opacity='.45'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ffb14a'/%3E%3C/svg%3E">
+<!--@CSS@-->
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1>Ete<b>re</b></h1>
+      <span class="count" id="count">— stazioni</span>
+      <button class="icon-btn" id="btnInfo" aria-label="Impostazioni e informazioni">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+      </button>
+    </div>
+    <div class="dial" aria-hidden="true"><span id="dialLabel">In attesa di sintonia</span><i id="needle"></i></div>
+    <div id="exploreTools">
+      <div class="search">
+        <label class="field">
+          <span class="sr">Cerca una radio per nome</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Cerca una radio…" autocomplete="off" enterkeyhint="search">
+        </label>
+        <button class="btn" id="btnRandom" title="Sintonizza una radio a caso">A caso</button>
+      </div>
+      <div class="filters">
+        <div class="selects">
+          <label class="sr" for="country">Paese</label>
+          <select id="country"><option value="">Tutto il mondo</option></select>
+          <label class="sr" for="order">Ordina per</label>
+          <select id="order">
+            <option value="clickcount">Più ascoltate</option>
+            <option value="votes">Più votate</option>
+            <option value="clicktrend">In crescita</option>
+            <option value="bitrate">Qualità audio</option>
+            <option value="name">Nome A–Z</option>
+          </select>
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Genere"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="mapView" hidden>
+    <div class="globe-box">
+      <canvas id="globe" aria-label="Mappamondo: trascina per ruotare, tocca un punto per cercare le radio vicine"></canvas>
+      <div class="globe-ctl">
+        <button type="button" id="zIn" aria-label="Avvicina">+</button>
+        <button type="button" id="zOut" aria-label="Allontana">−</button>
+        <button type="button" id="gNear" aria-label="Radio vicino a me">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </button>
+        <button type="button" id="gNow" aria-label="Mostra la radio in onda">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>
+        </button>
+      </div>
+      <div class="globe-hint" id="globeHint">Trascina · pizzica · tocca per cercare</div>
+    </div>
+    <div class="map-info">
+      <div id="mapInfo">Più è acceso il colore, più radio trasmettono da quel paese. Tocca un punto del globo per vedere le radio della zona.</div>
+      <button class="btn small" id="mapCountry" hidden></button>
+    </div>
+  </section>
+  <section id="specialView" hidden>
+    <div class="sp-filter">
+      <label for="spCountry">Paese</label>
+      <select id="spCountry"><option value="">Tutto il mondo</option></select>
+    </div>
+    <div class="cats" id="cats"></div>
+    <p class="note">Sono stream inseriti dalla comunità in Radio Browser, quindi la copertura varia. Gli stream di LiveATC e Broadcastify sono esclusi perché i loro termini non ne permettono l'uso in altre app: li trovi tra le fonti esterne qui sotto.</p>
+  </section>
+  <div class="view-head">
+    <h2 id="viewTitle">Esplora</h2>
+    <span id="favTools" hidden>
+      <button class="btn small" id="btnExport">Esporta</button>
+      <button class="btn small" id="btnImport">Importa</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+    </span>
+    <button class="btn small" id="btnClearRecent" hidden>Svuota</button>
+  </div>
+  <ul class="list" id="list"></ul>
+  <div class="state" id="state" aria-live="polite"></div>
+  <div id="sentinel" style="height:1px"></div>
+  <section class="ext" id="extLinks" hidden>
+    <h2>Fonti esterne</h2>
+    <a href="https://www.liveatc.net/" target="_blank" rel="noopener"><span class="ci">✈️</span><span><b>LiveATC.net</b><small>Torri di controllo e centri radar di tutto il mondo</small></span><i>↗</i></a>
+    <a href="https://www.broadcastify.com/listen/" target="_blank" rel="noopener"><span class="ci">🚨</span><span><b>Broadcastify</b><small>Migliaia di scanner USA: polizia, pompieri, soccorso</small></span><i>↗</i></a>
+    <a href="https://openmhz.com/" target="_blank" rel="noopener"><span class="ci">📡</span><span><b>OpenMHz</b><small>Chiamate dei sistemi radio trunked USA, anche in riascolto</small></span><i>↗</i></a>
+    <a href="http://websdr.org/" target="_blank" rel="noopener"><span class="ci">🎛️</span><span><b>WebSDR</b><small>Ricevitori SDR via web: scegli tu frequenza e modo</small></span><i>↗</i></a>
+    <a href="https://rx.linkfanel.net/" target="_blank" rel="noopener"><span class="ci">🗺️</span><span><b>Mappa KiwiSDR</b><small>Ricevitori pubblici 0–30 MHz sparsi per il mondo</small></span><i>↗</i></a>
+  </section>
+</main>
+
+<section class="player" id="player" hidden aria-label="Riproduzione">
+  <div class="wrap p-in">
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button type="button" class="p-meta" id="pWhere" aria-label="Mostra sul mappamondo da dove trasmette">
+      <span class="p-name"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2" fill="var(--panel)"/></svg><span id="pName"></span></span>
+      <span class="p-status" id="pStatus" aria-live="polite"></span>
+    </button>
+    <input class="vol" id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+    <button class="p-btn sm" id="pSong" aria-label="Che brano è? Come riconoscerlo">
+      <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+    </button>
+    <button class="p-btn sm" id="pSleep" aria-label="Timer di spegnimento">
+      <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-1-.1-1.4A6.5 6.5 0 0 1 12.4 3.1L12 3z"/></svg>
+    </button>
+    <button class="p-btn sm nav" id="pPrev" aria-label="Radio precedente">
+      <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+    </button>
+    <button class="p-btn main" id="pToggle" aria-label="Pausa">
+      <svg viewBox="0 0 24 24" id="pIcon"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="p-btn sm nav" id="pNext" aria-label="Radio successiva">
+      <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+    </button>
+  </div>
+</section>
+
+<nav class="tabs" aria-label="Sezioni">
+  <div class="wrap">
+    <button class="tab" data-view="explore" aria-current="page">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Esplora
+    </button>
+    <button class="tab" data-view="map">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-7-5.8-7-11.5a7 7 0 0 1 14 0C19 15.2 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mappa
+    </button>
+    <button class="tab" data-view="special">
+      <svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>Speciali
+    </button>
+    <button class="tab" data-view="favs">
+      <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Preferiti
+    </button>
+    <button class="tab" data-view="recent">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recenti
+    </button>
+  </div>
+</nav>
+
+<dialog id="dlgInfo" aria-labelledby="dlgInfoT">
+  <h2 id="dlgInfoT">Etere</h2>
+  <p>Ascolta le webradio di tutto il mondo. L'elenco arriva da <a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a>, un archivio libero e gratuito mantenuto dalla comunità: se una radio manca, puoi aggiungerla lì e comparirà anche qui.</p>
+  <h3>Impostazioni</h3>
+  <label class="check">
+    <input type="checkbox" id="optHttps">
+    <span>Mostra solo le radio con flusso sicuro (HTTPS). Consigliato quando l'app è pubblicata su un sito HTTPS: le altre verrebbero bloccate dal browser.</span>
+  </label>
+  <h3>Dati</h3>
+  <p id="infoStats">Preferiti e ascolti recenti restano salvati solo su questo dispositivo.</p>
+  <div class="row">
+    <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
+  </div>
+  <p class="sig">Etere 1.4.1 · di Pony10 · mappa © Natural Earth</p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSong" aria-labelledby="dlgSongT">
+  <h2 id="dlgSongT">Che brano è?</h2>
+  <p>Questa radio non invia il titolo in un formato che l'app può leggere. Puoi riconoscerlo con Shazam senza interrompere l'ascolto.</p>
+  <div id="songAndroid">
+    <h3>Android</h3>
+    <ol class="steps">
+      <li>Installa <b>Shazam</b> dal Play Store.</li>
+      <li>In Shazam apri <b>Libreria → Impostazioni</b>, attiva <b>Shazam from Pop-Up</b> e consenti <b>Mostra sopra altre app</b>.</li>
+      <li>Mentre la radio suona, tocca il pulsante flottante di Shazam: riconosce l'audio dell'app anche con le cuffie.</li>
+    </ol>
+  </div>
+  <div id="songIos">
+    <h3>iPhone e iPad</h3>
+    <ol class="steps">
+      <li>Aggiungi il controllo <b>Riconoscimento musica</b> (Shazam) al <b>Centro di Controllo</b>.</li>
+      <li>Mentre la radio suona, apri il Centro di Controllo e tocca l'icona di Shazam.</li>
+    </ol>
+  </div>
+  <p><a href="https://support.apple.com/HT211913" target="_blank" rel="noopener">Guida ufficiale di Shazam ↗</a></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="dlgSongClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHttp" aria-labelledby="dlgHttpT">
+  <h2 id="dlgHttpT">Radio con collegamento non protetto</h2>
+  <p><b id="httpName"></b><span id="httpWhy"></span></p>
+  <p>Puoi ascoltarla fuori dall'app:</p>
+  <div class="row">
+    <a class="btn small" id="httpVlc" href="#" rel="noopener">Apri in VLC</a>
+    <a class="btn small" id="httpOpen" href="#" target="_blank" rel="noopener">Apri nel browser</a>
+    <button class="btn small" id="httpCopy" type="button">Copia indirizzo</button>
+  </div>
+  <p id="httpUrl" style="word-break:break-all;font:12px var(--mono)"></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="dlgHttpClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSleep" aria-labelledby="dlgSleepT">
+  <h2 id="dlgSleepT">Timer di spegnimento</h2>
+  <p id="sleepNow">La radio si ferma da sola allo scadere del tempo.</p>
+  <div class="row" id="sleepOpts"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn small" id="sleepOff">Disattiva</button>
+    <button class="btn primary small" id="dlgSleepClose">Chiudi</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<!--@GEO@-->
+<!--@JS@-->
+</body>
+</html>

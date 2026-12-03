@@ -1,0 +1,282 @@
+"""Test automatici di Etere (WebRadio).
+
+Apre index.html in Chrome senza interfaccia, servito in https da un server locale,
+con l'archivio Radio Browser e gli stream audio simulati. Nessuna richiesta esce su internet.
+
+Uso:   python3 tests/run_tests.py            (tutti i test)
+       python3 tests/run_tests.py ricerca    (solo i test il cui nome contiene "ricerca")
+Requisiti: pip install playwright; Chrome/Chromium; openssl per il certificato di prova.
+Variabile CHROME: percorso dell'eseguibile (predefinito /usr/bin/google-chrome).
+"""
+import asyncio, http.server, json, os, ssl, subprocess, sys, tempfile, threading, time, traceback
+import urllib.parse as up
+from playwright.async_api import async_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'tests', 'out')
+TONE = open(os.path.join(ROOT, 'tests', 'fixtures', 'tono.mp3'), 'rb').read()
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+PORT = 8943
+BASE = f'https://127.0.0.1:{PORT}/'
+
+# ───────────────────────── server https locale per i file dell'app
+def start_server():
+    d = tempfile.mkdtemp()
+    key, crt = os.path.join(d, 'k.pem'), os.path.join(d, 'c.pem')
+    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt,
+                    '-days', '1', '-subj', '/CN=127.0.0.1'], check=True, capture_output=True)
+    handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=ROOT, **k)
+    http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), handler)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(crt, key)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+# ───────────────────────── dati simulati
+def st(uid, name, **kw):
+    s = {'stationuuid': uid, 'name': name, 'url': f'https://stream.test/{uid}.mp3', 'url_resolved': '',
+         'countrycode': 'IT', 'country': 'Italy', 'tags': 'pop', 'codec': 'MP3', 'bitrate': 128, 'hls': 0,
+         'clickcount': 10, 'favicon': ''}
+    s.update(kw); return s
+
+STATIONS = [st(f's{i}', f'Radio Prova {i}', clickcount=100 - i) for i in range(40)]
+GOOD = st('ok1', 'Radio Che Suona', url='https://stream.test/ok1.mp3', geo_lat=45.46, geo_long=9.19, state='Lombardia')
+BAD = st('ko1', 'Radio Muta', url='https://stream.test/ko1.mp3')
+HTTP_ONLY = st('h1', 'Radio Solo Http', url='http://plain.test/h1', url_resolved='http://plain.test/h1')
+COUNTRIES = [{'iso_3166_1': 'IT', 'name': 'Italy', 'stationcount': 1500},
+             {'iso_3166_1': 'PT', 'name': 'Portugal', 'stationcount': 500},
+             {'iso_3166_1': 'US', 'name': 'USA', 'stationcount': 6000}]
+
+class Api:
+    """Archivio simulato: ogni test può cambiare il comportamento."""
+    def __init__(self):
+        self.calls = []            # (host, path, query)
+        self.active = 0; self.peak = 0
+        self.slow_hosts = set()    # host che non rispondono (attesa lunga)
+        self.search = lambda q: STATIONS
+        self.stream_ok = {'ok1'}   # stream che rispondono con audio
+        self.stream_hits = []
+
+    async def route(self, route):
+        u = up.urlparse(route.request.url)
+        if u.netloc == f'127.0.0.1:{PORT}':
+            return await route.continue_()
+        if u.netloc.endswith('radio-browser.info'):
+            q = dict(up.parse_qsl(u.query))
+            self.calls.append((u.netloc, u.path, q))
+            if u.netloc in self.slow_hosts:
+                await asyncio.sleep(30)
+                return await route.abort()
+            self.active += 1; self.peak = max(self.peak, self.active)
+            await asyncio.sleep(0.05)
+            self.active -= 1
+            p = u.path
+            if p.endswith('/servers'): body = [{'name': 'de1.api.radio-browser.info'}, {'name': 'de2.api.radio-browser.info'}]
+            elif p.endswith('/countries'): body = COUNTRIES
+            elif p.endswith('/tags'): body = [{'name': 'pop'}, {'name': 'rock'}, {'name': 'news'}]
+            elif p.endswith('/stats'): body = {'stations': 52000, 'countries': 230}
+            elif p.endswith('/stations/search'): body = self.search(q)
+            elif '/url/' in p: body = {'ok': True}
+            else: body = {}
+            return await route.fulfill(status=200, content_type='application/json',
+                                       headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(body))
+        if u.netloc == 'stream.test':
+            uid = u.path.strip('/').split('.')[0]
+            self.stream_hits.append(uid)
+            if uid in self.stream_ok:
+                return await route.fulfill(status=200, content_type='audio/mpeg', body=TONE,
+                                           headers={'Access-Control-Allow-Origin': '*'})
+            return await route.abort('connectionrefused')
+        return await route.abort()
+
+# ───────────────────────── infrastruttura dei test
+TESTS = []
+def test(fn): TESTS.append(fn); return fn
+
+class Ctx:
+    def __init__(self, browser, api): self.browser, self.api = browser, api
+
+async def open_app(browser, api, width=400, height=820, prefs=None, android=True, storage=None):
+    ua = ('Mozilla/5.0 (Linux; Android 14; SM-S926B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Mobile Safari/537.36'
+          if android else None)
+    ctx = await browser.new_context(ignore_https_errors=True, viewport={'width': width, 'height': height},
+                                    user_agent=ua, service_workers='block')
+    page = await ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.route('**/*', api.route)
+    init = {}
+    if prefs is not None: init['etere.v1.prefs'] = json.dumps(prefs)
+    for k, v in (storage or {}).items(): init[k] = json.dumps(v)
+    if init:
+        await page.add_init_script('for (const [k,v] of Object.entries(%s)) localStorage.setItem(k,v);' % json.dumps(init))
+    await page.goto(BASE + 'index.html')
+    await page.wait_for_timeout(600)
+    return ctx, page, errors
+
+def ok(cond, msg):
+    if not cond: raise AssertionError(msg)
+
+# ───────────────────────── test
+@test
+async def avvio_senza_errori(b, api):
+    ctx, pg, err = await open_app(b, api)
+    n = await pg.locator('#list li').count()
+    ok(n == 40, f'attese 40 radio in elenco, trovate {n}')
+    ok('52.000' in await pg.locator('#count').inner_text(), 'contatore stazioni non mostrato')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def ricerca_allargata_al_mondo(b, api):
+    api.search = lambda q: [] if q.get('countrycode') == 'PT' else ([st('rr', 'Radio Radicale')] if 'radicale' in q.get('name', '').lower() else STATIONS)
+    ctx, pg, err = await open_app(b, api, prefs={'cc': 'PT', 'httpsOnly': True})
+    await pg.fill('#q', 'radicale'); await pg.wait_for_timeout(1200)
+    names = await pg.locator('#list .nm').all_inner_texts()
+    ok(names == ['Radio Radicale'], f'risultati: {names}')
+    ok('tutto il mondo' in await pg.locator('#toast').inner_text(), 'avviso di ricerca allargata assente')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def ultima_riga_sopra_il_player(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:19] if not q.get('offset') or q.get('offset') == '0' else []
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click(); await pg.wait_for_timeout(800)
+    await pg.evaluate('window.scrollTo(0, document.body.scrollHeight)'); await pg.wait_for_timeout(400)
+    r = await pg.evaluate("""(() => { const li=[...document.querySelectorAll('#list li')].pop().getBoundingClientRect();
+        const p=document.getElementById('player').getBoundingClientRect(); return [li.bottom, p.top]; })()""")
+    ok(r[0] <= r[1], f'ultima riga (bottom {r[0]}) coperta dal player (top {r[1]})')
+    await ctx.close()
+
+@test
+async def larghezze_senza_scorrimento_orizzontale(b, api):
+    for w in (320, 360, 768, 1280):
+        ctx, pg, err = await open_app(b, api, width=w)
+        for tab in ('explore', 'map', 'special', 'favs'):
+            await pg.click(f'.tab[data-view="{tab}"]'); await pg.wait_for_timeout(200)
+            over = await pg.evaluate('document.documentElement.scrollWidth - innerWidth')
+            ok(over <= 0, f'{w}px, sezione {tab}: {over}px di scorrimento orizzontale')
+        ok(not err, f'{w}px errori: {err}')
+        await ctx.close()
+
+@test
+async def player_stazione_che_suona(b, api):
+    api.search = lambda q: [GOOD, BAD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    rec = await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.recents')||'[]').map(s=>s.stationuuid)")
+    ok(rec[:1] == ['ok1'], f'recenti: {rec}')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def player_stazione_muta_propone_lettore_esterno(b, api):
+    api.search = lambda q: [BAD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_selector('#dlgHttp[open]', timeout=30000)
+    href = await pg.locator('#httpVlc').get_attribute('href')
+    ok(href.startswith('intent://stream.test/ko1.mp3#Intent;scheme=https;package=org.videolan.vlc'), f'link VLC: {href}')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def radio_solo_http_segnalata(b, api):
+    api.search = lambda q: [HTTP_ONLY] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api, prefs={'httpsOnly': False})
+    tech = (await pg.locator('#list .tech').first.inner_text()).replace('\n', ' ')
+    ok(tech.startswith('HTTP'), f'etichetta: {tech}')
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_selector('#dlgHttp[open]', timeout=30000)
+    ok('non protetto' in await pg.locator('#dlgHttpT').inner_text(), 'titolo finestra http errato')
+    await ctx.close()
+
+@test
+async def mappa_mostra_la_radio(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click(); await pg.wait_for_timeout(500)
+    await pg.click('#pWhere'); await pg.wait_for_timeout(1100)
+    info = await pg.locator('#mapInfo').inner_text()
+    ok('Radio Che Suona' in info and 'Lombardia' in info, f'info mappa: {info}')
+    await pg.screenshot(path=os.path.join(OUT, 'mappa.png'))
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def speciali_paese_e_concorrenza(b, api):
+    ctx, pg, err = await open_app(b, api)
+    await pg.click('.tab[data-view="special"]'); await pg.wait_for_timeout(300)
+    await pg.select_option('#spCountry', 'IT')
+    api.calls.clear(); api.peak = 0
+    await pg.click('.cat[data-id="traffic"]'); await pg.wait_for_timeout(2500)
+    sr = [q for h, p, q in api.calls if p.endswith('/stations/search')]
+    ok(sr and all(q.get('countrycode') == 'IT' for q in sr), 'richieste Speciali senza paese IT')
+    ok(api.peak <= 2, f'richieste in parallelo: {api.peak}')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def server_lento_non_blocca(b, api):
+    # i primi due server non rispondono: la ricerca deve arrivare comunque in pochi secondi
+    api.slow_hosts = {'de1.api.radio-browser.info', 'de2.api.radio-browser.info'}
+    ctx, pg, err = await open_app(b, api)
+    t0 = time.time()
+    await pg.fill('#q', 'prova')
+    await pg.wait_for_function("document.querySelectorAll('#list li').length > 0", timeout=9000)
+    dt = time.time() - t0
+    ok(dt < 6, f'risultati dopo {dt:.1f}s')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def ricerche_superate_scartate(b, api):
+    api.search = lambda q: [st('x' + q.get('name', ''), 'Esito ' + q.get('name', ''))]
+    ctx, pg, err = await open_app(b, api)
+    for t in ('r', 'ra', 'rad', 'radi', 'radio'):
+        await pg.fill('#q', t); await pg.wait_for_timeout(120)
+    await pg.wait_for_timeout(1200)
+    names = await pg.locator('#list .nm').all_inner_texts()
+    ok(names == ['Esito radio'], f'elenco: {names}')
+    n = sum(1 for h, p, q in api.calls if p.endswith('/stations/search') and q.get('name'))
+    ok(n <= 2, f'{n} ricerche inviate per una digitazione veloce')
+    await ctx.close()
+
+@test
+async def paesi_e_generi_in_cache(b, api):
+    ctx, pg, err = await open_app(b, api)
+    await pg.reload(); await pg.wait_for_timeout(600)
+    n = sum(1 for h, p, q in api.calls if p.endswith('/countries'))
+    ok(n == 1, f'elenco paesi scaricato {n} volte in due aperture')
+    await ctx.close()
+
+# ───────────────────────── esecuzione
+async def main():
+    os.makedirs(OUT, exist_ok=True)
+    flt = sys.argv[1] if len(sys.argv) > 1 else ''
+    srv = start_server()
+    results = []
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+        for fn in TESTS:
+            if flt and flt not in fn.__name__: continue
+            api = Api(); t0 = time.time()
+            try:
+                await asyncio.wait_for(fn(browser, api), timeout=90)
+                results.append((fn.__name__, True, '', time.time() - t0))
+            except Exception as e:
+                results.append((fn.__name__, False, f'{type(e).__name__}: {e}', time.time() - t0))
+        await browser.close()
+    srv.shutdown()
+    w = max(len(n) for n, *_ in results)
+    for n, good, msg, dt in results:
+        print(f"{'OK  ' if good else 'FAIL'} {n:<{w}}  {dt:5.1f}s  {msg}")
+    failed = sum(1 for _, g, *_ in results if not g)
+    print(f'\n{len(results) - failed}/{len(results)} superati')
+    sys.exit(1 if failed else 0)
+
+if __name__ == '__main__':
+    asyncio.run(main())

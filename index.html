@@ -513,21 +513,34 @@ function openDialog(d) { if (typeof d.showModal === 'function') d.showModal(); e
 function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
 
 /* ════════ API Radio Browser ════════ */
+/* Richieste all'archivio (T02):
+   - un tempo massimo complessivo (BUDGET_MS) invece di 10 s per ogni server;
+   - se il primo server non risponde entro HEDGE_MS si interroga in parallelo il successivo,
+     e vince la prima risposta valida (le altre vengono annullate);
+   - una richiesta superata (es. nuova ricerca) si annulla con opts.signal;
+   - cache in memoria (opts.ttl) e cache su dispositivo per dati che cambiano poco (opts.persist). */
 const FALLBACK_HOSTS = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info',
   'nl1.api.radio-browser.info', 'at1.api.radio-browser.info', 'all.api.radio-browser.info'];
+const BUDGET_MS = 8000, HEDGE_MS = 1500, MAX_PARALLEL_HOSTS = 3;
 let hosts = null, hostsPromise = null;
+const memCache = new Map();   // chiave → { t, data }
 
-function fetchT(url, ms) {
+function fetchT(url, ms, signal) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
-  return fetch(url, { signal: ctl.signal, headers: { 'Accept': 'application/json' } }).finally(() => clearTimeout(timer));
+  const stop = () => ctl.abort();
+  if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', stop, { once: true }); }
+  return fetch(url, { signal: ctl.signal, headers: { 'Accept': 'application/json' } })
+    .finally(() => { clearTimeout(timer); if (signal) signal.removeEventListener('abort', stop); });
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const abortError = () => { const e = new Error('Richiesta annullata'); e.name = 'AbortError'; return e; };
+const isAbort = e => e && e.name === 'AbortError';
 
 function ensureHosts() {
   if (hosts) return Promise.resolve(hosts);
   if (!hostsPromise) {
-    hostsPromise = fetchT('https://all.api.radio-browser.info/json/servers', 5000)
+    hostsPromise = fetchT('https://all.api.radio-browser.info/json/servers', 3000)
       .then(r => r.ok ? r.json() : [])
       .then(list => {
         const names = [...new Set((Array.isArray(list) ? list : []).map(x => str(x && x.name, 80))
@@ -535,25 +548,75 @@ function ensureHosts() {
         hosts = shuffle(names).concat(FALLBACK_HOSTS.filter(h => !names.includes(h)));
         return hosts;
       })
-      .catch(() => { hosts = FALLBACK_HOSTS.slice(); return hosts; });
+      .catch(() => { hosts = shuffle(FALLBACK_HOSTS.slice(0, 5)).concat(FALLBACK_HOSTS.slice(5)); return hosts; });
   }
   return hostsPromise;
 }
 
-async function api(path, params) {
+/* interroga i server con partenze scaglionate; risolve con la prima risposta valida */
+function raceHosts(shared, path, qs, signal) {
+  const list = shared.slice();   // copia: l'ordine condiviso può cambiare mentre la corsa è in atto
+  return new Promise((resolve, reject) => {
+    if (signal && signal.aborted) return reject(abortError());
+    const ctls = [];
+    let next = 0, pending = 0, done = false, lastErr = new Error('Nessun server disponibile'), hedge = null;
+    const finish = (fn, v) => {
+      if (done) return;
+      done = true; clearTimeout(hedge); clearTimeout(budget);
+      ctls.forEach(c => c.abort());
+      if (signal) signal.removeEventListener('abort', onAbort);
+      fn(v);
+    };
+    const onAbort = () => finish(reject, abortError());
+    const budget = setTimeout(() => finish(reject, new Error('Tempo scaduto')), BUDGET_MS);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    const launch = () => {
+      if (done || next >= list.length || ctls.length >= MAX_PARALLEL_HOSTS + 2) return;
+      const host = list[next++], ctl = new AbortController();
+      ctls.push(ctl); pending++;
+      fetchT('https://' + host + '/json/' + path + qs, BUDGET_MS, ctl.signal)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(data => {
+          const i = shared.indexOf(host);
+          if (i > 0) shared.unshift(shared.splice(i, 1)[0]);   // il server che risponde passa in testa
+          finish(resolve, data);
+        })
+        .catch(e => {
+          pending--;
+          if (done) return;
+          if (!isAbort(e)) lastErr = e;
+          // errore immediato: si passa subito al server successivo
+          if (next < list.length) launch();
+          else if (!pending) finish(reject, lastErr);
+        });
+      // se questo non risponde in fretta, parte in parallelo anche il successivo
+      clearTimeout(hedge);
+      if (ctls.length < MAX_PARALLEL_HOSTS) hedge = setTimeout(launch, HEDGE_MS);
+    };
+    launch();
+  });
+}
+
+async function api(path, params, opts) {
+  opts = opts || {};
   const qs = params ? '?' + new URLSearchParams(params).toString() : '';
-  const list = await ensureHosts();
-  let lastErr = new Error('Nessun server disponibile');
-  for (let i = 0; i < list.length; i++) {
-    try {
-      const r = await fetchT('https://' + list[i] + '/json/' + path + qs, 10000);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const data = await r.json();
-      if (i > 0) list.unshift(list.splice(i, 1)[0]);   // il server che risponde passa in testa
-      return data;
-    } catch (e) { lastErr = e; }
+  const key = path + qs;
+  if (opts.ttl) {
+    const c = memCache.get(key);
+    if (c && Date.now() - c.t < opts.ttl) return c.data;
   }
-  throw lastErr;
+  if (opts.persist) {
+    const c = store.get('cache:' + key, null);
+    if (c && Date.now() - c.t < opts.persist) return c.data;
+  }
+  const list = await ensureHosts();
+  const data = await raceHosts(list, path, qs, opts.signal);
+  if (opts.ttl) {
+    memCache.set(key, { t: Date.now(), data });
+    if (memCache.size > 80) memCache.delete(memCache.keys().next().value);
+  }
+  if (opts.persist) store.set('cache:' + key, { t: Date.now(), data });
+  return data;
 }
 
 /* ════════ stato ════════ */
@@ -701,8 +764,10 @@ function searchParams(off) {
   return p;
 }
 
+let searchCtl = null;   // richiesta in corso: si annulla quando ne parte una nuova
 async function loadPage(reset) {
   if (reset) {
+    if (searchCtl) searchCtl.abort();
     reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set(); widened = false;
     if (view === 'explore') listEl.replaceChildren();
   }
@@ -711,7 +776,8 @@ async function loadPage(reset) {
   const my = reqId;
   if (view === 'explore') setState('loading');
   try {
-    const data = await api('stations/search', searchParams(offset));
+    searchCtl = new AbortController();
+    const data = await api('stations/search', searchParams(offset), { signal: searchCtl.signal, ttl: 120000 });
     if (my !== reqId) return;
     const batch = Array.isArray(data) ? data : [];
     offset += batch.length;
@@ -731,9 +797,10 @@ async function loadPage(reset) {
       else setState();
     }
   } catch (e) {
-    if (my !== reqId) return;
+    if (my !== reqId || isAbort(e)) return;
     loading = false;
-    if (view === 'explore') setState('error');
+    if (view === 'explore') setState('error', navigator.onLine === false
+      ? 'Sei offline: la ricerca riprenderà quando torna la connessione.' : null);
   }
 }
 
@@ -998,7 +1065,7 @@ function sleepText() {
 /* ════════ filtri ════════ */
 async function loadCountries() {
   try {
-    const data = await api('countries', { hidebroken: 'true' });
+    const data = await api('countries', { hidebroken: 'true' }, { persist: 864e5 });
     const byCode = new Map();
     for (const c of Array.isArray(data) ? data : []) {
       const cc = str(c && c.iso_3166_1, 2).toUpperCase();
@@ -1033,7 +1100,7 @@ const countryCounts = new Map();
 let maxCount = 0;
 let countryFeats = [], borderMesh = null, grat = null, proj = null, mapReady = false, drawQueued = false;
 let rot = [-12, -40], zoom = 1, cw = 0, ch = 0, dpr = 1, cssC = {};
-let mapPoints = [], pick = null, pickCountry = null, focus = null, mapLoading = false, mapError = false, mapReq = 0, tween = 0;
+let mapPoints = [], pick = null, pickCountry = null, focus = null, mapLoading = false, mapError = false, mapReq = 0, tween = 0, mapCtl = null;
 const canvas = $('#globe');
 const ctx = canvas.getContext('2d');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1154,6 +1221,8 @@ async function searchNear(lon, lat, km) {
   btn.hidden = !(cc && countryCounts.get(cc));
   if (cc) { btn.textContent = 'Tutte le radio: ' + countryName(cc); btn.dataset.cc = cc; }
   const my = ++mapReq;
+  if (mapCtl) mapCtl.abort();
+  mapCtl = new AbortController();
   mapLoading = true; mapError = false; mapPoints = [];
   mapInfoText([el('b', null, place), ' · ricerca entro ' + nf.format(km) + ' km…']);
   render();
@@ -1161,7 +1230,7 @@ async function searchNear(lon, lat, km) {
     has_geo_info: 'true', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 200 };
   if (prefs.httpsOnly) p.is_https = 'true';
   try {
-    const data = await api('stations/search', p);
+    const data = await api('stations/search', p, { signal: mapCtl.signal, ttl: 300000 });
     if (my !== mapReq) return;
     mapPoints = cleanList(data).filter(hasGeo);
     const n = mapPoints.length;
@@ -1355,8 +1424,8 @@ async function openCat(c, force) {
   const base = { hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 120 };
   if (prefs.httpsOnly) base.is_https = 'true';
   if (spCc) base.countrycode = spCc;
-  const jobs = c.tags.map(tag => () => api('stations/search', Object.assign({ tag, tagExact: 'true' }, base)))
-    .concat((c.names || []).map(name => () => api('stations/search', Object.assign({ name }, base))));
+  const jobs = c.tags.map(tag => () => api('stations/search', Object.assign({ tag, tagExact: 'true' }, base), { ttl: 6e5 }))
+    .concat((c.names || []).map(name => () => api('stations/search', Object.assign({ name }, base), { ttl: 6e5 })));
   const parts = await pool(jobs, 2);   // al massimo 2 richieste alla volta verso l'archivio
   if (my !== specialReq) return;
   specialLoading = false;
@@ -1386,7 +1455,7 @@ async function loadTags() {
   box.append(chipNode('', 'Tutti i generi'));
   let names = ['pop', 'rock', 'news', 'jazz', 'classical', 'dance', 'talk', '80s', 'electronic', 'country', 'hits', 'oldies'];
   try {
-    const data = await api('tags', { order: 'stationcount', reverse: 'true', limit: 40, hidebroken: 'true' });
+    const data = await api('tags', { order: 'stationcount', reverse: 'true', limit: 40, hidebroken: 'true' }, { persist: 864e5 });
     const got = (Array.isArray(data) ? data : []).map(t => str(t && t.name, 40).trim()).filter(n => n.length > 1);
     if (got.length) names = got;
   } catch (e) { /* resta l'elenco di base */ }
@@ -1395,7 +1464,7 @@ async function loadTags() {
 }
 async function loadStats() {
   try {
-    const s = await api('stats');
+    const s = await api('stats', null, { persist: 36e5 });
     const n = Number(s && s.stations) || 0;
     if (n) {
       $('#count').textContent = nf.format(n) + ' stazioni';
