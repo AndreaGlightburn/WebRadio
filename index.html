@@ -256,6 +256,30 @@ a.btn[hidden]{display:none}
 .sh-link{word-break:break-all;font:12px var(--mono);color:var(--dim)}
 #stExtra:empty{display:none}
 #stExtra{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+/* ── preferiti: memorie e cartelle ───────── */
+#favTop{padding-top:6px}
+.banks{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg2)}
+.banks-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.banks-head b{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);flex:1}
+.bank-tabs{display:flex;gap:4px}
+.bank-tabs button{width:34px;height:30px;border-radius:8px;border:1px solid var(--line);font:600 13px var(--mono);color:var(--dim)}
+.bank-tabs button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.slot{min-height:54px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:6px 8px;text-align:left;
+  display:flex;flex-direction:column;justify-content:center;min-width:0}
+.slot small{font:10px var(--mono);color:var(--faint)}
+.slot span{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.empty span{color:var(--faint);font-weight:400}
+.slot.on{border-color:var(--amber)}
+.banks.editing .slot:not(.empty){border-style:dashed;border-color:var(--red)}
+.folders{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.folders::-webkit-scrollbar{display:none}
+.folder-tools{display:flex;gap:6px;padding-top:6px}
+.fld{display:block;font-size:13px;color:var(--dim);margin-top:10px}
+.fld input,.fld select{display:block;width:100%;height:42px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink)}
+.ex-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.ex-row>b{font-size:12px;color:var(--dim);width:100%}
+.chip.small{height:30px;font-size:12px}
 </style>
 </head>
 <body>
@@ -333,10 +357,12 @@ a.btn[hidden]{display:none}
     <span id="favTools" hidden>
       <button class="btn small" id="btnExport">Esporta</button>
       <button class="btn small" id="btnImport">Importa</button>
-      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      <button class="btn small" id="btnAddStream">+ Stream</button>
+      <input type="file" id="fileImport" accept="application/json,.json,.m3u,.m3u8,.pls,audio/x-mpegurl,audio/x-scpls" hidden>
     </span>
     <button class="btn small" id="btnClearRecent" hidden>Svuota</button>
   </div>
+  <section id="favTop" hidden></section>
   <ul class="list" id="list"></ul>
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
@@ -441,6 +467,32 @@ a.btn[hidden]{display:none}
   <p id="stLink" class="sh-link" hidden></p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="stClose" type="button">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgAsk" aria-labelledby="askT">
+  <h2 id="askT"></h2>
+  <p id="askMsg"></p>
+  <label class="fld" id="askFld"><span id="askLbl"></span><input id="askIn" maxlength="60" autocomplete="off"></label>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn small" id="askNo" type="button">Annulla</button>
+    <button class="btn primary small" id="askYes" type="button">OK</button>
+  </div>
+</dialog>
+
+<dialog id="dlgCustom" aria-labelledby="dlgCustomT">
+  <h2 id="dlgCustomT">Stream personale</h2>
+  <p>Aggiungi una radio che non è nell'archivio: ti serve l'indirizzo dello stream (di solito termina con .mp3, .aac o .m3u8).</p>
+  <label class="fld">Nome<input id="cuName" maxlength="160" autocomplete="off"></label>
+  <label class="fld">Indirizzo dello stream<input id="cuUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
+  <label class="fld">Generi (facoltativo)<input id="cuTags" maxlength="200" placeholder="news, jazz" autocomplete="off"></label>
+  <p id="cuMsg" class="note" aria-live="polite"></p>
+  <div class="row" style="justify-content:space-between">
+    <button class="btn small" id="cuTest" type="button">Prova</button>
+    <span>
+      <button class="btn small" id="cuCancel" type="button">Annulla</button>
+      <button class="btn primary small" id="cuSave" type="button">Salva</button>
+    </span>
   </div>
 </dialog>
 
@@ -549,7 +601,7 @@ function slim(s) {
     favicon: str(s.favicon, 500), tags: str(s.tags, 200), country: str(s.country, 80),
     countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), language: str(s.language, 80).trim(), codec: str(s.codec, 12),
     bitrate: Number(s.bitrate) || 0, hls: Number(s.hls) ? 1 : 0,
-    clickcount: Number(s.clickcount) || 0,
+    clickcount: Number(s.clickcount) || 0, custom: s.custom ? 1 : 0,
     geo_lat: geoNum(s.geo_lat, 90), geo_long: geoNum(s.geo_long, 180)
   };
 }
@@ -812,6 +864,7 @@ function render() {
   $('#specialView').hidden = view !== 'special';
   $('#extLinks').hidden = view !== 'special';
   $('#favTools').hidden = view !== 'favs';
+  $('#favTop').hidden = view !== 'favs';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
   document.querySelectorAll('.tab').forEach(t => {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
@@ -842,10 +895,11 @@ function render() {
     else setState('text', specialResults.length ? '' : 'Al momento nessuna radio attiva in questa categoria.');
     return;
   }
-  const data = view === 'favs' ? favs : recents;
+  const data = view === 'favs' ? favsShown() : recents;
+  if (view === 'favs') renderFavTop();
   listEl.replaceChildren(...data.map(s => rowNode(s, data)));
   setState('text', data.length ? '' : (view === 'favs'
-    ? 'Ancora nessun preferito: tocca il cuore accanto a una radio per ritrovarla qui.'
+    ? (favFolder() ? 'Questa cartella è vuota: aggiungi le radio dalla loro scheda (ⓘ).' : 'Ancora nessun preferito: tocca il cuore accanto a una radio per ritrovarla qui.')
     : 'Le radio che ascolti compariranno qui.'));
 }
 
@@ -951,6 +1005,9 @@ function parseImport(text) {
   }
   if (!arr) return { error: 'Nel file non c\'è un elenco di radio.' };
   if (arr.length > IMPORT_MAX_ITEMS) return { error: 'Il file contiene ' + nf.format(arr.length) + ' voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
+  return summarizeImport(arr);
+}
+function summarizeImport(arr) {
   const fresh = [], seenIds = new Set();
   let dup = 0, bad = 0;
   for (const raw of arr) {
@@ -965,7 +1022,16 @@ function parseImport(text) {
 async function importFavs(file) {
   if (file.size > IMPORT_MAX_BYTES) return toast('File troppo grande: il massimo è 2 MB.');
   let res;
-  try { res = parseImport(await file.text()); } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
+  try {
+    const text = await file.text();
+    // playlist M3U / PLS (F03): le voci diventano stream personali
+    if (/\.(m3u8?|pls)$/i.test(file.name) || /^\s*(#EXTM3U|\[playlist\])/i.test(text)) {
+      const pl = parsePlaylistText(text);
+      if (pl.error) res = pl;
+      else if (pl.stations.length > IMPORT_MAX_ITEMS) res = { error: 'La playlist ha troppe voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
+      else { res = summarizeImport(pl.stations); res.bad += pl.bad; res.total += pl.bad; }
+    } else res = parseImport(text);
+  } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
   if (res.error) return toast(res.error);
   pendingImport = res.fresh;
   $('#impSummary').textContent = res.fresh.length
@@ -1081,7 +1147,7 @@ function countListen() {
   sess.counted = true;
   addRecent(current);
   if (view === 'recent') render();
-  api('url/' + encodeURIComponent(current.stationuuid)).catch(() => {});   // serve alle classifiche di popolarità
+  if (!current.custom) api('url/' + encodeURIComponent(current.stationuuid)).catch(() => {});   // classifiche di popolarità (non per gli stream personali)
 }
 
 function clearTimers() {
@@ -1909,6 +1975,260 @@ $('#stMap').addEventListener('click', () => { const st = sheetSt; closeDialog($(
 $('#stShare').addEventListener('click', () => shareStation(sheetSt));
 $('#stClose').addEventListener('click', () => closeDialog($('#dlgStation')));
 
+/* ════════ raccolte: cartelle, memorie, stream personali (F04, F02, F03) ════════ */
+/* Dati sul dispositivo (chiavi etere.v1.*):
+   folders  [{ id, name, ids: [stationuuid] }]   — una radio può stare in più cartelle
+   banks    { A: [6 posti], B: […], C: […] }       — ogni posto: stazione (slim) o null
+   Gli stream personali sono preferiti con custom:1 e id «mio-…» ricavato dall'indirizzo. */
+const BANK_KEYS = ['A', 'B', 'C'], BANK_SLOTS = 6;
+let folders = (store.get('folders', []) || []).filter(f => f && f.id && f.name).map(f => ({ id: str(f.id, 40), name: str(f.name, 60), ids: (f.ids || []).map(x => str(x, 64)) }));
+let banks = normBanks(store.get('banks', null));
+let bankSel = 'A', bankEdit = false;
+
+function normBanks(b) {
+  const out = {};
+  for (const k of BANK_KEYS) {
+    const arr = b && Array.isArray(b[k]) ? b[k] : [];
+    out[k] = Array.from({ length: BANK_SLOTS }, (_, i) => arr[i] && arr[i].stationuuid ? slim(arr[i]) : null);
+  }
+  return out;
+}
+const saveFolders = () => store.set('folders', folders);
+const saveBanks = () => store.set('banks', banks);
+const favFolder = () => folders.find(f => f.id === prefs.favFolder) || null;
+function favsShown() {
+  const f = favFolder();
+  return f ? favs.filter(s => f.ids.includes(s.stationuuid)) : favs;
+}
+
+/* finestra di testo/conferma al posto di prompt() e confirm() */
+function ask(title, opts) {
+  opts = opts || {};
+  return new Promise(resolve => {
+    const d = $('#dlgAsk');
+    $('#askT').textContent = title;
+    $('#askMsg').textContent = opts.msg || ''; $('#askMsg').hidden = !opts.msg;
+    const input = opts.input !== false && opts.value !== undefined;
+    $('#askFld').hidden = !input; $('#askLbl').textContent = opts.label || '';
+    $('#askIn').value = opts.value || '';
+    $('#askYes').textContent = opts.ok || 'OK';
+    const done = v => { $('#askYes').onclick = $('#askNo').onclick = null; d.removeEventListener('close', onClose); closeDialog(d); resolve(v); };
+    const onClose = () => resolve(null);
+    d.addEventListener('close', onClose, { once: true });
+    $('#askYes').onclick = () => done(input ? $('#askIn').value.trim() || null : true);
+    $('#askNo').onclick = () => done(null);
+    openDialog(d);
+    if (input) setTimeout(() => $('#askIn').focus(), 50);
+  });
+}
+
+/* ── memorie ─────────────────────────────── */
+function renderFavTop() {
+  const top = $('#favTop');
+  const box = el('div', 'banks' + (bankEdit ? ' editing' : ''));
+  const head = el('div', 'banks-head');
+  head.append(el('b', null, bankEdit ? 'Memorie · tocca per svuotare' : 'Memorie'));
+  const tabs = el('div', 'bank-tabs');
+  for (const k of BANK_KEYS) {
+    const b = el('button', null, k); b.type = 'button';
+    b.setAttribute('aria-pressed', String(k === bankSel));
+    b.setAttribute('aria-label', 'Banco ' + k);
+    b.onclick = () => { bankSel = k; render(); };
+    tabs.append(b);
+  }
+  const edit = el('button', 'btn small', bankEdit ? 'Fine' : 'Modifica'); edit.type = 'button';
+  edit.style.height = '30px';
+  edit.onclick = () => { bankEdit = !bankEdit; render(); };
+  head.append(tabs, edit);
+  const grid = el('div', 'slots');
+  banks[bankSel].forEach((s, i) => {
+    const b = el('button', 'slot' + (s ? '' : ' empty') + (s && current && current.stationuuid === s.stationuuid ? ' on' : ''));
+    b.type = 'button';
+    b.append(el('small', null, bankSel + (i + 1)), el('span', null, s ? s.name : (current ? '+ salva qui' : 'vuoto')));
+    b.setAttribute('aria-label', 'Memoria ' + bankSel + (i + 1) + ': ' + (s ? s.name : 'vuota'));
+    b.onclick = () => {
+      if (s && bankEdit) { banks[bankSel][i] = null; saveBanks(); render(); return; }
+      if (s) return play(s, banks[bankSel].filter(Boolean));
+      if (!current) return toast('Avvia una radio, poi toccami per salvarla qui.');
+      storeInBank(current, bankSel, i);
+    };
+    grid.append(b);
+  });
+  box.append(head, grid);
+
+  const chips = el('div', 'folders');
+  const mk = (label, id) => {
+    const c = el('button', 'chip', label); c.type = 'button';
+    c.setAttribute('aria-pressed', String((prefs.favFolder || '') === id));
+    c.onclick = () => { prefs.favFolder = id; savePrefs(); render(); };
+    return c;
+  };
+  chips.append(mk('Tutti (' + favs.length + ')', ''));
+  for (const f of folders) chips.append(mk(f.name + ' (' + f.ids.filter(isFav).length + ')', f.id));
+  const add = el('button', 'chip', '+ Cartella'); add.type = 'button';
+  add.onclick = async () => {
+    const name = await ask('Nuova cartella', { label: 'Nome', value: '', ok: 'Crea' });
+    if (!name) return;
+    const f = { id: 'f' + Date.now().toString(36), name: name.slice(0, 60), ids: [] };
+    folders.push(f); saveFolders(); prefs.favFolder = f.id; savePrefs(); render();
+  };
+  chips.append(add);
+  const parts = [box, chips];
+  const f = favFolder();
+  if (f) {
+    const tools = el('div', 'folder-tools');
+    const ren = el('button', 'btn small', 'Rinomina'); ren.type = 'button';
+    ren.onclick = async () => { const n = await ask('Rinomina cartella', { label: 'Nome', value: f.name, ok: 'Salva' }); if (n) { f.name = n.slice(0, 60); saveFolders(); render(); } };
+    const del = el('button', 'btn small', 'Elimina cartella'); del.type = 'button';
+    del.onclick = async () => {
+      const yes = await ask('Eliminare «' + f.name + '»?', { msg: 'Le radio restano nei preferiti: si toglie solo la cartella.', input: false, ok: 'Elimina' });
+      if (!yes) return;
+      folders = folders.filter(x => x !== f); saveFolders(); prefs.favFolder = ''; savePrefs(); render();
+    };
+    tools.append(ren, del);
+    parts.push(tools);
+  }
+  top.replaceChildren(...parts);
+}
+function storeInBank(st, k, i) {
+  banks[k][i] = slim(st); saveBanks();
+  toast(st.name + ' salvata in ' + k + (i + 1) + '.');
+  render();
+}
+
+/* ── parti della scheda stazione ──────────── */
+sheetExtraBuilders.push(st => {
+  const out = [];
+  // cartelle
+  const row = el('div', 'ex-row');
+  row.append(el('b', null, 'Cartelle'));
+  if (!folders.length) row.append(el('span', 'note', 'Crea una cartella dalla sezione Preferiti.'));
+  for (const f of folders) {
+    const c = el('button', 'chip small', f.name); c.type = 'button';
+    const sync = () => c.setAttribute('aria-pressed', String(f.ids.includes(st.stationuuid)));
+    sync();
+    c.onclick = () => {
+      const i = f.ids.indexOf(st.stationuuid);
+      if (i >= 0) f.ids.splice(i, 1);
+      else { f.ids.push(st.stationuuid); if (!isFav(st.stationuuid)) { toggleFav(st); syncSheetFav(); } }
+      saveFolders(); sync(); render();
+    };
+    row.append(c);
+  }
+  out.push(row);
+  // memorie
+  const mem = el('div', 'ex-row');
+  mem.append(el('b', null, 'Salva in memoria'));
+  const sel = el('select'); sel.setAttribute('aria-label', 'Posto in memoria');
+  for (const k of BANK_KEYS) banks[k].forEach((s, i) => {
+    const o = el('option', null, k + (i + 1) + (s ? ' · ' + s.name : ' · vuoto')); o.value = k + i; sel.append(o);
+  });
+  const firstFree = BANK_KEYS.flatMap(k => banks[k].map((s, i) => !s ? k + i : null)).find(Boolean);
+  if (firstFree) sel.value = firstFree;
+  sel.className = 'btn small';
+  const save = el('button', 'btn small', 'Salva'); save.type = 'button';
+  save.onclick = () => { storeInBank(st, sel.value[0], Number(sel.value.slice(1))); closeDialog($('#dlgStation')); };
+  mem.append(sel, save);
+  out.push(mem);
+  // stream personale: modifica ed elimina
+  if (st.custom) {
+    const cu = el('div', 'ex-row');
+    cu.append(el('b', null, 'Stream personale'));
+    const ed = el('button', 'btn small', 'Modifica'); ed.type = 'button';
+    ed.onclick = () => { closeDialog($('#dlgStation')); openCustom(st); };
+    const del = el('button', 'btn small', 'Elimina'); del.type = 'button';
+    del.onclick = async () => {
+      closeDialog($('#dlgStation'));
+      const yes = await ask('Eliminare «' + st.name + '»?', { msg: 'Lo stream personale viene tolto dai preferiti, dalle cartelle e dalle memorie.', input: false, ok: 'Elimina' });
+      if (yes) removeStationEverywhere(st.stationuuid);
+    };
+    cu.append(ed, del);
+    out.push(cu);
+  }
+  return out;
+});
+function removeStationEverywhere(id) {
+  favs = favs.filter(s => s.stationuuid !== id); store.set('favs', favs);
+  folders.forEach(f => { f.ids = f.ids.filter(x => x !== id); }); saveFolders();
+  for (const k of BANK_KEYS) banks[k] = banks[k].map(s => s && s.stationuuid === id ? null : s); saveBanks();
+  render();
+}
+
+/* ── stream personali ─────────────────────── */
+const customId = url => 'mio-' + hash(url.trim().toLowerCase()).toString(36);
+function makeCustom(name, url, tags) {
+  url = url.trim();
+  return slim({ stationuuid: customId(url), name: name || url.replace(/^https?:\/\//, '').slice(0, 60), url, url_resolved: url,
+    tags: tags || '', custom: 1, hls: /\.m3u8(\?|$)/i.test(url) ? 1 : 0, codec: /\.aac(\?|$)/i.test(url) ? 'AAC' : /\.mp3(\?|$)/i.test(url) ? 'MP3' : '' });
+}
+let editingCustom = null, testAudio = null;
+function openCustom(st) {
+  editingCustom = st || null;
+  $('#dlgCustomT').textContent = st ? 'Modifica stream' : 'Stream personale';
+  $('#cuName').value = st ? st.name : ''; $('#cuUrl').value = st ? st.url : ''; $('#cuTags').value = st ? st.tags : '';
+  $('#cuMsg').textContent = '';
+  openDialog($('#dlgCustom'));
+}
+function stopTest() { if (testAudio) { try { testAudio.pause(); testAudio.removeAttribute('src'); testAudio.load(); } catch (e) { /* ok */ } testAudio = null; } }
+function testCustom() {
+  const url = safeUrl($('#cuUrl').value.trim());
+  if (!url) { $('#cuMsg').textContent = 'Inserisci un indirizzo che inizi con https:// (o http://).'; return; }
+  if (location.protocol === 'https:' && /^http:/i.test(url)) { $('#cuMsg').textContent = 'Indirizzo http: qui non può suonare, ma puoi salvarlo e aprirlo in VLC dalla scheda.'; return; }
+  if (/\.m3u8(\?|$)/i.test(url)) { $('#cuMsg').textContent = 'Flusso HLS: la prova avviene quando lo ascolti dopo averlo salvato.'; return; }
+  stopTest();
+  $('#cuMsg').textContent = 'Prova in corso…';
+  testAudio = new Audio();
+  const t = setTimeout(() => { if (testAudio) { $('#cuMsg').textContent = 'Nessuna risposta in 10 secondi: controlla l\'indirizzo.'; stopTest(); } }, 10000);
+  testAudio.addEventListener('playing', () => { clearTimeout(t); $('#cuMsg').textContent = '✓ Funziona.'; setTimeout(stopTest, 2500); });
+  testAudio.addEventListener('error', () => { clearTimeout(t); $('#cuMsg').textContent = 'Non parte nel browser: puoi salvarlo lo stesso e aprirlo in VLC dalla scheda.'; stopTest(); });
+  testAudio.src = url;
+  testAudio.play().catch(() => { /* gestito dagli eventi */ });
+}
+function saveCustom() {
+  const url = safeUrl($('#cuUrl').value.trim());
+  if (!url) { $('#cuMsg').textContent = 'Inserisci un indirizzo che inizi con https:// (o http://).'; return; }
+  const st = makeCustom($('#cuName').value.trim(), url, $('#cuTags').value.trim());
+  if (editingCustom && editingCustom.stationuuid !== st.stationuuid) removeStationEverywhere(editingCustom.stationuuid);
+  const i = favs.findIndex(s => s.stationuuid === st.stationuuid);
+  if (i >= 0) favs[i] = st; else favs.unshift(st);
+  store.set('favs', favs);
+  stopTest(); closeDialog($('#dlgCustom'));
+  toast(editingCustom ? 'Stream aggiornato.' : 'Stream aggiunto ai preferiti.');
+  editingCustom = null;
+  render();
+}
+$('#btnAddStream').addEventListener('click', () => openCustom(null));
+$('#cuTest').addEventListener('click', testCustom);
+$('#cuSave').addEventListener('click', saveCustom);
+$('#cuCancel').addEventListener('click', () => { stopTest(); closeDialog($('#dlgCustom')); });
+$('#dlgCustom').addEventListener('close', stopTest);
+
+/* ── import di playlist M3U / PLS (F03) ───── */
+function parsePlaylistText(text, fileName) {
+  if (/#EXT-X-(TARGETDURATION|MEDIA-SEQUENCE|STREAM-INF)/i.test(text))
+    return { error: 'È un flusso HLS, non un elenco di radio: aggiungilo con «+ Stream».' };
+  const out = [];
+  if (/^\s*\[playlist\]/i.test(text)) {
+    const files = {}, titles = {};
+    for (const line of text.split(/\r?\n/)) {
+      let m = line.match(/^\s*File(\d+)\s*=\s*(.+)$/i); if (m) files[m[1]] = m[2].trim();
+      m = line.match(/^\s*Title(\d+)\s*=\s*(.+)$/i); if (m) titles[m[1]] = m[2].trim();
+    }
+    for (const k of Object.keys(files)) out.push({ name: titles[k] || '', url: files[k] });
+  } else {
+    let title = '';
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (/^#EXTINF/i.test(line)) { title = line.replace(/^#EXTINF[^,]*,/i, '').trim(); continue; }
+      if (line.startsWith('#')) continue;
+      out.push({ name: title, url: line }); title = '';
+    }
+  }
+  const stations = out.filter(e => safeUrl(e.url)).map(e => makeCustom(e.name, e.url, ''));
+  if (!stations.length) return { error: 'Nel file non ho trovato indirizzi di stream.' };
+  return { stations, bad: out.length - stations.length };
+}
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
 if (last && last.stationuuid) {

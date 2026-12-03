@@ -90,7 +90,7 @@ function countListen() {
   sess.counted = true;
   addRecent(current);
   if (view === 'recent') render();
-  api('url/' + encodeURIComponent(current.stationuuid)).catch(() => {});   // serve alle classifiche di popolarità
+  if (!current.custom) api('url/' + encodeURIComponent(current.stationuuid)).catch(() => {});   // classifiche di popolarità (non per gli stream personali)
 }
 
 function clearTimers() {

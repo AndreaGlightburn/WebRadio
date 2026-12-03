@@ -91,10 +91,12 @@
     <span id="favTools" hidden>
       <button class="btn small" id="btnExport">Esporta</button>
       <button class="btn small" id="btnImport">Importa</button>
-      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      <button class="btn small" id="btnAddStream">+ Stream</button>
+      <input type="file" id="fileImport" accept="application/json,.json,.m3u,.m3u8,.pls,audio/x-mpegurl,audio/x-scpls" hidden>
     </span>
     <button class="btn small" id="btnClearRecent" hidden>Svuota</button>
   </div>
+  <section id="favTop" hidden></section>
   <ul class="list" id="list"></ul>
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
@@ -199,6 +201,32 @@
   <p id="stLink" class="sh-link" hidden></p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="stClose" type="button">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgAsk" aria-labelledby="askT">
+  <h2 id="askT"></h2>
+  <p id="askMsg"></p>
+  <label class="fld" id="askFld"><span id="askLbl"></span><input id="askIn" maxlength="60" autocomplete="off"></label>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn small" id="askNo" type="button">Annulla</button>
+    <button class="btn primary small" id="askYes" type="button">OK</button>
+  </div>
+</dialog>
+
+<dialog id="dlgCustom" aria-labelledby="dlgCustomT">
+  <h2 id="dlgCustomT">Stream personale</h2>
+  <p>Aggiungi una radio che non è nell'archivio: ti serve l'indirizzo dello stream (di solito termina con .mp3, .aac o .m3u8).</p>
+  <label class="fld">Nome<input id="cuName" maxlength="160" autocomplete="off"></label>
+  <label class="fld">Indirizzo dello stream<input id="cuUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
+  <label class="fld">Generi (facoltativo)<input id="cuTags" maxlength="200" placeholder="news, jazz" autocomplete="off"></label>
+  <p id="cuMsg" class="note" aria-live="polite"></p>
+  <div class="row" style="justify-content:space-between">
+    <button class="btn small" id="cuTest" type="button">Prova</button>
+    <span>
+      <button class="btn small" id="cuCancel" type="button">Annulla</button>
+      <button class="btn primary small" id="cuSave" type="button">Salva</button>
+    </span>
   </div>
 </dialog>
 

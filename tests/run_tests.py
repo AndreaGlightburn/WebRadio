@@ -465,6 +465,64 @@ async def link_diretto_apre_la_scheda(b, api):
     finally:
         STATIONS.pop()
 
+@test
+async def memorie_e_cartelle(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(200)
+    await pg.locator('.slot').first.click(); await pg.wait_for_timeout(200)
+    banks = await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.banks'))")
+    ok(banks['A'][0]['stationuuid'] == 'ok1', f'memoria A1: {banks["A"][0]}')
+    # nuova cartella
+    await pg.click('#favTop .folders .chip:last-child'); await pg.fill('#askIn', 'Notizie'); await pg.click('#askYes'); await pg.wait_for_timeout(200)
+    ok('Notizie' in ' '.join(await pg.locator('#favTop .chip').all_inner_texts()), 'cartella non creata')
+    # dalla scheda: aggiungi alla cartella (la aggiunge anche ai preferiti)
+    await pg.click('.tab[data-view="explore"]'); await pg.wait_for_timeout(300)
+    await pg.locator('.st-info').first.click(); await pg.wait_for_timeout(200)
+    await pg.click('#stExtra .chip:has-text("Notizie")'); await pg.wait_for_timeout(200)
+    await pg.click('#stClose'); await pg.wait_for_timeout(200)
+    await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(300)
+    names = await pg.locator('#list .nm').all_inner_texts()
+    ok(names == ['Radio Che Suona'], f'cartella Notizie: {names}')
+    # memoria: dopo riapertura c'è ancora e suona
+    await pg.reload(); await pg.wait_for_timeout(600)
+    await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(200)
+    await pg.click('#favTop .bank-tabs button:has-text("A")')
+    await pg.locator('.slot').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def stream_personale_e_playlist(b, api):
+    ctx, pg, err = await open_app(b, api)
+    await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(200)
+    await pg.click('#btnAddStream')
+    await pg.fill('#cuName', 'La mia radio'); await pg.fill('#cuUrl', 'https://stream.test/ok1.mp3')
+    await pg.click('#cuTest')
+    await pg.wait_for_function("document.getElementById('cuMsg').textContent.includes('Funziona')", timeout=8000)
+    await pg.click('#cuSave'); await pg.wait_for_timeout(300)
+    names = await pg.locator('#list .nm').all_inner_texts()
+    ok(names == ['La mia radio'], f'preferiti: {names}')
+    ok((await pg.locator('#list .tech').first.inner_text()).startswith('MIO'), 'etichetta MIO assente')
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    ok(not any('/url/' in p for h, p, q in api.calls), 'stream personale segnalato all\'archivio')
+    # playlist M3U
+    m3u = '#EXTM3U\n#EXTINF:-1,Radio Uno\nhttps://a.test/1.mp3\n#EXTINF:-1,Radio Due\nhttps://a.test/2.aac\nnon-un-url\n'
+    await import_file(pg, m3u, 'lista.m3u')
+    summ = await pg.locator('#impSummary').inner_text()
+    ok('aggiunte 2 radio' in summ, f'playlist: {summ}')
+    await pg.click('#impOk'); await pg.wait_for_timeout(300)
+    ok(await pg.locator('#list li').count() == 3, 'radio della playlist non aggiunte')
+    # flusso HLS scambiato per playlist
+    await import_file(pg, '#EXTM3U\n#EXT-X-TARGETDURATION:10\nseg1.ts\n', 'flusso.m3u8')
+    ok('HLS' in await pg.locator('#toast').inner_text(), 'flusso HLS non riconosciuto')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
 # ───────────────────────── esecuzione
 async def main():
     os.makedirs(OUT, exist_ok=True)

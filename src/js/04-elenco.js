@@ -86,6 +86,7 @@ function render() {
   $('#specialView').hidden = view !== 'special';
   $('#extLinks').hidden = view !== 'special';
   $('#favTools').hidden = view !== 'favs';
+  $('#favTop').hidden = view !== 'favs';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
   document.querySelectorAll('.tab').forEach(t => {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
@@ -116,10 +117,11 @@ function render() {
     else setState('text', specialResults.length ? '' : 'Al momento nessuna radio attiva in questa categoria.');
     return;
   }
-  const data = view === 'favs' ? favs : recents;
+  const data = view === 'favs' ? favsShown() : recents;
+  if (view === 'favs') renderFavTop();
   listEl.replaceChildren(...data.map(s => rowNode(s, data)));
   setState('text', data.length ? '' : (view === 'favs'
-    ? 'Ancora nessun preferito: tocca il cuore accanto a una radio per ritrovarla qui.'
+    ? (favFolder() ? 'Questa cartella è vuota: aggiungi le radio dalla loro scheda (ⓘ).' : 'Ancora nessun preferito: tocca il cuore accanto a una radio per ritrovarla qui.')
     : 'Le radio che ascolti compariranno qui.'));
 }
 

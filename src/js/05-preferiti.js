@@ -40,6 +40,9 @@ function parseImport(text) {
   }
   if (!arr) return { error: 'Nel file non c\'è un elenco di radio.' };
   if (arr.length > IMPORT_MAX_ITEMS) return { error: 'Il file contiene ' + nf.format(arr.length) + ' voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
+  return summarizeImport(arr);
+}
+function summarizeImport(arr) {
   const fresh = [], seenIds = new Set();
   let dup = 0, bad = 0;
   for (const raw of arr) {
@@ -54,7 +57,16 @@ function parseImport(text) {
 async function importFavs(file) {
   if (file.size > IMPORT_MAX_BYTES) return toast('File troppo grande: il massimo è 2 MB.');
   let res;
-  try { res = parseImport(await file.text()); } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
+  try {
+    const text = await file.text();
+    // playlist M3U / PLS (F03): le voci diventano stream personali
+    if (/\.(m3u8?|pls)$/i.test(file.name) || /^\s*(#EXTM3U|\[playlist\])/i.test(text)) {
+      const pl = parsePlaylistText(text);
+      if (pl.error) res = pl;
+      else if (pl.stations.length > IMPORT_MAX_ITEMS) res = { error: 'La playlist ha troppe voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
+      else { res = summarizeImport(pl.stations); res.bad += pl.bad; res.total += pl.bad; }
+    } else res = parseImport(text);
+  } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
   if (res.error) return toast(res.error);
   pendingImport = res.fresh;
   $('#impSummary').textContent = res.fresh.length
