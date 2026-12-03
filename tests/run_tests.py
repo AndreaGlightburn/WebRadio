@@ -89,6 +89,7 @@ class Api:
             elif p.endswith('/tags'): body = [{'name': 'pop'}, {'name': 'rock'}, {'name': 'news'}]
             elif p.endswith('/stats'): body = {'stations': 52000, 'countries': 230}
             elif p.endswith('/stations/search'): body = self.search(q)
+            elif p.endswith('/stations/byuuid'): body = [x for x in [GOOD, BAD, HTTP_ONLY] + STATIONS if x['stationuuid'] in q.get('uuids', '').split(',')]
             elif '/url/' in p: body = {'ok': True}
             else: body = {}
             return await route.fulfill(status=200, content_type='application/json',
@@ -427,6 +428,42 @@ async def tema_e_tasto_indietro(b, api):
     ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'map', 'link #mappa non apre la mappa')
     ok(not err, f'errori JavaScript: {err}')
     await ctx.close()
+
+@test
+async def scheda_stazione_e_link_diretto(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE.rstrip('/'))
+    await pg.locator('.st-info').first.click(); await pg.wait_for_timeout(300)
+    ok(await pg.locator('#dlgStation[open]').count() == 1, 'scheda non aperta')
+    ok('Lombardia' in await pg.locator('#stPlace').inner_text(), 'luogo mancante nella scheda')
+    await pg.screenshot(path=os.path.join(OUT, 'scheda.png'))
+    await pg.click('#stShare'); await pg.wait_for_timeout(300)
+    link = await pg.evaluate('navigator.clipboard.readText()')
+    ok(link.endswith('#radio-ok1') or '#radio-' in link, f'link condiviso: {link}')
+    await pg.click('#stFav'); await pg.wait_for_timeout(200)
+    ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.favs')||'[]').length") == 1, 'preferito non aggiunto dalla scheda')
+    await pg.click('#stClose')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def link_diretto_apre_la_scheda(b, api):
+    uid = '12345678-1234-1234-1234-123456789abc'
+    STATIONS.append(st(uid, 'Radio Dal Link'))
+    try:
+        ctx = await b.new_context(ignore_https_errors=True, service_workers='block')
+        pg = await ctx.new_page(); err = []
+        pg.on('pageerror', lambda e: err.append(str(e)))
+        await pg.route('**/*', api.route)
+        await pg.goto(BASE + 'index.html#radio-' + uid); await pg.wait_for_timeout(1200)
+        ok(await pg.locator('#dlgStation[open]').count() == 1, 'scheda non aperta dal link')
+        ok(await pg.locator('#stName').inner_text() == 'Radio Dal Link', 'radio sbagliata')
+        ok(pg.url.endswith('#esplora'), f'indirizzo dopo apertura: {pg.url}')
+        ok(not err, f'errori JavaScript: {err}')
+        await ctx.close()
+    finally:
+        STATIONS.pop()
 
 # ───────────────────────── esecuzione
 async def main():

@@ -221,3 +221,21 @@ a.btn[hidden]{display:none}
 .seg label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:16px;font-size:13px;cursor:pointer}
 .seg input{accent-color:var(--amber);margin:0}
 .seg label:has(input:checked){border-color:var(--amber);color:var(--amber)}
+/* ── scheda stazione ─────────────────────── */
+.st-info{flex:none;align-self:stretch;padding:0 6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;border-radius:8px}
+.st-info:hover{background:var(--bg2)}
+.st-info .more{font-size:13px;color:var(--amber);margin-top:2px}
+.sh-head{display:flex;gap:12px;align-items:center}
+.sh-head .logo{width:56px;height:56px}
+.sh-title{min-width:0}
+.sh-title h2{margin:0;font-size:19px;overflow-wrap:anywhere}
+.sh-title p{margin:2px 0 0}
+.sh-tech{font:12px var(--mono);color:var(--dim);margin:12px 0 0}
+.sh-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sh-tags span{font-size:12px;padding:3px 8px;border-radius:12px;background:var(--bg2);color:var(--dim)}
+.sh-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sh-actions .btn{height:40px}
+.sh-actions [hidden]{display:none}
+.sh-link{word-break:break-all;font:12px var(--mono);color:var(--dim)}
+#stExtra:empty{display:none}
+#stExtra{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}

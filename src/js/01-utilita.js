@@ -33,7 +33,7 @@ function slim(s) {
     stationuuid: str(s.stationuuid, 64), name: str(s.name, 160).trim() || 'Radio senza nome',
     url: str(s.url, 1000), url_resolved: str(s.url_resolved, 1000), homepage: str(s.homepage, 500),
     favicon: str(s.favicon, 500), tags: str(s.tags, 200), country: str(s.country, 80),
-    countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), codec: str(s.codec, 12),
+    countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), language: str(s.language, 80).trim(), codec: str(s.codec, 12),
     bitrate: Number(s.bitrate) || 0, hls: Number(s.hls) ? 1 : 0,
     clickcount: Number(s.clickcount) || 0,
     geo_lat: geoNum(s.geo_lat, 90), geo_long: geoNum(s.geo_long, 180)

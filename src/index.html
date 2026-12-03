@@ -180,6 +180,28 @@
   </div>
 </dialog>
 
+<dialog id="dlgStation" class="sheet" aria-labelledby="stName">
+  <div class="sh-head">
+    <span id="stLogo"></span>
+    <div class="sh-title"><h2 id="stName"></h2><p id="stPlace"></p></div>
+  </div>
+  <p id="stTech" class="sh-tech"></p>
+  <div id="stTags" class="sh-tags"></div>
+  <div class="sh-actions">
+    <button class="btn primary small" id="stPlay" type="button">▶ Ascolta</button>
+    <button class="btn small" id="stFav" type="button">♥ Preferito</button>
+    <button class="btn small" id="stMap" type="button">📍 Sul mappamondo</button>
+    <button class="btn small" id="stShare" type="button">🔗 Condividi</button>
+    <a class="btn small" id="stHome" href="#" target="_blank" rel="noopener">🌐 Sito</a>
+    <a class="btn small" id="stReport" href="#" target="_blank" rel="noopener">⚠ Segnala un problema</a>
+  </div>
+  <div id="stExtra"></div>
+  <p id="stLink" class="sh-link" hidden></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="stClose" type="button">Chiudi</button>
+  </div>
+</dialog>
+
 <dialog id="dlgImport" aria-labelledby="dlgImportT">
   <h2 id="dlgImportT">Importa preferiti</h2>
   <p id="impSummary"></p>

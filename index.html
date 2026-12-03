@@ -238,6 +238,24 @@ a.btn[hidden]{display:none}
 .seg label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:16px;font-size:13px;cursor:pointer}
 .seg input{accent-color:var(--amber);margin:0}
 .seg label:has(input:checked){border-color:var(--amber);color:var(--amber)}
+/* ── scheda stazione ─────────────────────── */
+.st-info{flex:none;align-self:stretch;padding:0 6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;border-radius:8px}
+.st-info:hover{background:var(--bg2)}
+.st-info .more{font-size:13px;color:var(--amber);margin-top:2px}
+.sh-head{display:flex;gap:12px;align-items:center}
+.sh-head .logo{width:56px;height:56px}
+.sh-title{min-width:0}
+.sh-title h2{margin:0;font-size:19px;overflow-wrap:anywhere}
+.sh-title p{margin:2px 0 0}
+.sh-tech{font:12px var(--mono);color:var(--dim);margin:12px 0 0}
+.sh-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sh-tags span{font-size:12px;padding:3px 8px;border-radius:12px;background:var(--bg2);color:var(--dim)}
+.sh-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sh-actions .btn{height:40px}
+.sh-actions [hidden]{display:none}
+.sh-link{word-break:break-all;font:12px var(--mono);color:var(--dim)}
+#stExtra:empty{display:none}
+#stExtra{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -404,6 +422,28 @@ a.btn[hidden]{display:none}
   </div>
 </dialog>
 
+<dialog id="dlgStation" class="sheet" aria-labelledby="stName">
+  <div class="sh-head">
+    <span id="stLogo"></span>
+    <div class="sh-title"><h2 id="stName"></h2><p id="stPlace"></p></div>
+  </div>
+  <p id="stTech" class="sh-tech"></p>
+  <div id="stTags" class="sh-tags"></div>
+  <div class="sh-actions">
+    <button class="btn primary small" id="stPlay" type="button">▶ Ascolta</button>
+    <button class="btn small" id="stFav" type="button">♥ Preferito</button>
+    <button class="btn small" id="stMap" type="button">📍 Sul mappamondo</button>
+    <button class="btn small" id="stShare" type="button">🔗 Condividi</button>
+    <a class="btn small" id="stHome" href="#" target="_blank" rel="noopener">🌐 Sito</a>
+    <a class="btn small" id="stReport" href="#" target="_blank" rel="noopener">⚠ Segnala un problema</a>
+  </div>
+  <div id="stExtra"></div>
+  <p id="stLink" class="sh-link" hidden></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="stClose" type="button">Chiudi</button>
+  </div>
+</dialog>
+
 <dialog id="dlgImport" aria-labelledby="dlgImportT">
   <h2 id="dlgImportT">Importa preferiti</h2>
   <p id="impSummary"></p>
@@ -507,7 +547,7 @@ function slim(s) {
     stationuuid: str(s.stationuuid, 64), name: str(s.name, 160).trim() || 'Radio senza nome',
     url: str(s.url, 1000), url_resolved: str(s.url_resolved, 1000), homepage: str(s.homepage, 500),
     favicon: str(s.favicon, 500), tags: str(s.tags, 200), country: str(s.country, 80),
-    countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), codec: str(s.codec, 12),
+    countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), language: str(s.language, 80).trim(), codec: str(s.codec, 12),
     bitrate: Number(s.bitrate) || 0, hls: Number(s.hls) ? 1 : 0,
     clickcount: Number(s.clickcount) || 0,
     geo_lat: geoNum(s.geo_lat, 90), geo_long: geoNum(s.geo_long, 180)
@@ -717,12 +757,18 @@ function rowNode(st, source) {
   const where = [flag(st.countrycode), countryName(st.countrycode, st.country)].filter(Boolean).join(' ');
   const tags = st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', ');
   meta.append(el('span', 'sub', [where, tags].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
-  const tech = el('span', 'tech');
-  if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
-  tech.append(el('span', null, st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
-  if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
-  main.append(logoNode(st), meta, tech);
+  main.append(logoNode(st), meta);
   main.addEventListener('click', () => play(st, source));
+
+  // colonna tecnica: tocco → scheda della stazione
+  const tech = el('button', 'tech st-info');
+  tech.type = 'button';
+  tech.setAttribute('aria-label', 'Dettagli di ' + st.name);
+  if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
+  tech.append(el('span', null, st.custom ? 'MIO' : st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
+  if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
+  tech.append(el('span', 'more', 'ⓘ'));
+  tech.addEventListener('click', () => openStation(st, source));
 
   const fav = el('button', 'fav');
   fav.type = 'button';
@@ -735,7 +781,7 @@ function rowNode(st, source) {
   sync();
   fav.addEventListener('click', () => { toggleFav(st); sync(); if (view === 'favs') render(); });
 
-  li.append(main, fav);
+  li.append(main, tech, fav);
   return li;
 }
 
@@ -1797,6 +1843,72 @@ document.querySelectorAll('#themeSeg input').forEach(r => {
 });
 applyTheme(prefs.theme || 'auto');
 
+/* ════════ scheda stazione (F06, F07) ════════ */
+let sheetSt = null, sheetSrc = null;
+const shareLink = st => location.origin + location.pathname + '#radio-' + st.stationuuid;
+
+function openStation(st, source) {
+  sheetSt = st; sheetSrc = source || null;
+  const logo = $('#stLogo'); logo.replaceChildren(logoNode(st));
+  $('#stName').textContent = st.name;
+  const place = [st.state, countryName(st.countrycode, st.country)].filter(Boolean).join(', ');
+  $('#stPlace').textContent = (flag(st.countrycode) + ' ' + (place || 'Origine sconosciuta')).trim();
+  const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps' : '',
+    st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : ''].filter(Boolean);
+  $('#stTech').textContent = tech.join(' · ') || 'Formato non indicato';
+  $('#stTags').replaceChildren(...st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 10).map(t => el('span', null, t)));
+  syncSheetFav();
+  $('#stMap').hidden = !(hasGeo(st) || st.countrycode);
+  const home = safeUrl(st.homepage);
+  $('#stHome').hidden = !home; if (home) $('#stHome').href = home;
+  const custom = !!st.custom;
+  $('#stShare').hidden = custom;   // uno stream personale esiste solo su questo telefono
+  $('#stReport').hidden = custom;
+  if (!custom) $('#stReport').href = 'https://www.radio-browser.info/search?page=1&order=clickcount&reverse=true&hidebroken=false&name=' + encodeURIComponent(st.name);
+  $('#stLink').hidden = true;
+  $('#stExtra').replaceChildren(...sheetExtras(st));   // cartelle, memorie, modifica (aggiunti più avanti)
+  openDialog($('#dlgStation'));
+}
+function syncSheetFav() {
+  if (!sheetSt) return;
+  const on = isFav(sheetSt.stationuuid);
+  $('#stFav').textContent = on ? '♥ Nei preferiti' : '♡ Aggiungi ai preferiti';
+  $('#stFav').setAttribute('aria-pressed', String(on));
+}
+/* parti della scheda fornite da altre sezioni (cartelle, memorie, stream personali) */
+const sheetExtraBuilders = [];
+function sheetExtras(st) { return sheetExtraBuilders.flatMap(fn => fn(st) || []); }
+
+async function shareStation(st) {
+  const url = shareLink(st);
+  const data = { title: st.name + ' — Etere', text: 'Ascolta ' + st.name + ' su Etere', url };
+  if (navigator.share) {
+    try { await navigator.share(data); return; } catch (e) { if (isAbort(e)) return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copiato.'); }
+  catch (e) { toast('Tieni premuto il link per copiarlo.'); }
+  $('#stLink').textContent = url; $('#stLink').hidden = false;
+}
+
+/* apertura da link …#radio-<id>: si recupera la stazione dall'archivio e si mostra la scheda */
+async function openFromLink() {
+  const m = location.hash.match(/^#radio-([0-9a-f-]{36})$/i);
+  if (!m) return false;
+  try { history.replaceState({ view }, '', '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
+  try {
+    const data = await api('stations/byuuid', { uuids: m[1] });
+    const st = cleanList(data)[0];
+    if (st) openStation(st, [st]); else toast('Questa radio non è più nell\'archivio.');
+  } catch (e) { toast('Non riesco a recuperare la radio del link: riprova più tardi.'); }
+  return true;
+}
+
+$('#stPlay').addEventListener('click', () => { const st = sheetSt; closeDialog($('#dlgStation')); play(st, sheetSrc || [st]); });
+$('#stFav').addEventListener('click', () => { toggleFav(sheetSt); syncSheetFav(); render(); });
+$('#stMap').addEventListener('click', () => { const st = sheetSt; closeDialog($('#dlgStation')); showOnMap(st); });
+$('#stShare').addEventListener('click', () => shareStation(sheetSt));
+$('#stClose').addEventListener('click', () => closeDialog($('#dlgStation')));
+
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
 if (last && last.stationuuid) {
@@ -1806,11 +1918,14 @@ if (last && last.stationuuid) {
 }
 buildCats();
 view = viewFromHash() || 'explore';
-try { history.replaceState({ view }, '', location.hash ? location.href : location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
+if (!/^#radio-/.test(location.hash)) {
+  try { history.replaceState({ view }, '', location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
+}
 render();
 loadTags();
 loadCountries();
 loadStats();
+openFromLink();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* senza cache offline */ });
 }

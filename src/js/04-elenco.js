@@ -31,12 +31,18 @@ function rowNode(st, source) {
   const where = [flag(st.countrycode), countryName(st.countrycode, st.country)].filter(Boolean).join(' ');
   const tags = st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', ');
   meta.append(el('span', 'sub', [where, tags].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
-  const tech = el('span', 'tech');
-  if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
-  tech.append(el('span', null, st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
-  if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
-  main.append(logoNode(st), meta, tech);
+  main.append(logoNode(st), meta);
   main.addEventListener('click', () => play(st, source));
+
+  // colonna tecnica: tocco → scheda della stazione
+  const tech = el('button', 'tech st-info');
+  tech.type = 'button';
+  tech.setAttribute('aria-label', 'Dettagli di ' + st.name);
+  if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
+  tech.append(el('span', null, st.custom ? 'MIO' : st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
+  if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
+  tech.append(el('span', 'more', 'ⓘ'));
+  tech.addEventListener('click', () => openStation(st, source));
 
   const fav = el('button', 'fav');
   fav.type = 'button';
@@ -49,7 +55,7 @@ function rowNode(st, source) {
   sync();
   fav.addEventListener('click', () => { toggleFav(st); sync(); if (view === 'favs') render(); });
 
-  li.append(main, fav);
+  li.append(main, tech, fav);
   return li;
 }
 
