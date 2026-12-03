@@ -6,6 +6,7 @@
 <title>Etere — le webradio del mondo</title>
 <meta name="description" content="Ascolta le webradio di tutto il mondo: ricerca per nome, paese e genere, preferiti e timer di spegnimento.">
 <meta name="theme-color" content="#16120e">
+<script>try{var t=(JSON.parse(localStorage.getItem('etere.v1.prefs')||'{}')||{}).theme;if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Etere">
@@ -24,14 +25,28 @@
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
   --tabs-h:56px; --player-h:0px;
 }
+/* tema: automatico (segue il telefono), chiaro, scuro, notte (rosso, per non abbagliare al buio) */
+:root[data-theme="light"]{
+  --bg:#f6efe3; --bg2:#efe6d6; --panel:#fffaf0; --line:#dccfb8;
+  --ink:#241b10; --dim:#6b5d49; --faint:#9a8b74;
+  --amber:#b9650a; --amber-ink:#fff8ec; --glow:rgba(185,101,10,.12);
+  --red:#c0392b; --ok:#2e7d32;
+}
 @media (prefers-color-scheme:light){
-  :root{
+  :root:not([data-theme]){
     --bg:#f6efe3; --bg2:#efe6d6; --panel:#fffaf0; --line:#dccfb8;
     --ink:#241b10; --dim:#6b5d49; --faint:#9a8b74;
     --amber:#b9650a; --amber-ink:#fff8ec; --glow:rgba(185,101,10,.12);
     --red:#c0392b; --ok:#2e7d32;
   }
 }
+:root[data-theme="night"]{
+  --bg:#080202; --bg2:#100404; --panel:#170606; --line:#3a1010;
+  --ink:#ff6b5e; --dim:#c4483d; --faint:#7d2a22;
+  --amber:#ff3b2f; --amber-ink:#150000; --glow:rgba(255,59,47,.2);
+  --red:#ff3b2f; --ok:#ff8a70;
+}
+:root[data-theme="night"] .logo img{filter:grayscale(1) sepia(1) saturate(5) hue-rotate(-45deg) brightness(.55)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--sans);
@@ -219,6 +234,10 @@ a.btn[hidden]{display:none}
 }
 .netbar{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--red);color:#fff;font-size:13px;line-height:1.35}
 .netbar[hidden]{display:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.seg label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:16px;font-size:13px;cursor:pointer}
+.seg input{accent-color:var(--amber);margin:0}
+.seg label:has(input:checked){border-color:var(--amber);color:var(--amber)}
 </style>
 </head>
 <body>
@@ -367,6 +386,13 @@ a.btn[hidden]{display:none}
     <input type="checkbox" id="optHttps">
     <span>Mostra solo le radio con flusso sicuro (HTTPS). Consigliato quando l'app è pubblicata su un sito HTTPS: le altre verrebbero bloccate dal browser.</span>
   </label>
+  <h3>Tema</h3>
+  <div class="seg" role="radiogroup" aria-label="Tema" id="themeSeg">
+    <label><input type="radio" name="theme" value="auto"> Automatico</label>
+    <label><input type="radio" name="theme" value="light"> Chiaro</label>
+    <label><input type="radio" name="theme" value="dark"> Scuro</label>
+    <label><input type="radio" name="theme" value="night"> Notte</label>
+  </div>
   <h3>Dati</h3>
   <p id="infoStats">Preferiti e ascolti recenti restano salvati solo su questo dispositivo.</p>
   <div class="row">
@@ -522,8 +548,18 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
 }
-function openDialog(d) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
-function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
+/* finestre: ognuna aggiunge un passo alla cronologia, così il tasto Indietro la chiude invece di uscire */
+function openDialog(d) {
+  if (d.open) return;
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  try { history.pushState({ dlg: d.id }, '', location.href); } catch (e) { /* cronologia non disponibile */ }
+}
+function closeDialog(d, fromHistory) {
+  if (!d.open && !d.hasAttribute('open')) return;
+  if (typeof d.close === 'function') d.close(); else d.removeAttribute('open');
+  if (!fromHistory && history.state && history.state.dlg === d.id) { skipPop++; history.back(); }
+}
+let skipPop = 0;   // passi «indietro» fatti dal codice, da non trattare come navigazione
 
 /* ════════ API Radio Browser ════════ */
 /* Richieste all'archivio (T02):
@@ -1457,7 +1493,7 @@ $('#zOut').addEventListener('click', () => { const c = centerLL(); flyTo(c[0], c
 /* porta il mappamondo sulla radio: posizione esatta se registrata, altrimenti il centro del suo paese */
 function showOnMap(st) {
   if (!st) return toast('Nessuna radio in ascolto.');
-  if (view !== 'map') { view = 'map'; window.scrollTo(0, 0); render(); }
+  if (view !== 'map') go('map');
   if (!mapReady) return;
   const cc = st.countrycode;
   const feat = cc ? countryFeats.find(f => f.properties.a === cc) || null : null;
@@ -1500,7 +1536,7 @@ $('#mapCountry').addEventListener('click', e => {
   prefs.cc = cc; savePrefs();
   $('#country').value = cc;
   if ($('#country').value !== cc) prefs.cc = '';
-  view = 'explore'; window.scrollTo(0, 0);
+  go('explore');
   loadPage(true); render();
 });
 if (window.matchMedia) {
@@ -1645,9 +1681,7 @@ if (!$('#order').value) { prefs.order = 'clickcount'; $('#order').value = 'click
 $('#order').addEventListener('change', e => { prefs.order = e.target.value; savePrefs(); loadPage(true); });
 $('#btnRandom').addEventListener('click', randomStation);
 
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-  view = t.dataset.view; window.scrollTo(0, 0); render();
-}));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => go(t.dataset.view)));
 $('#btnExport').addEventListener('click', exportFavs);
 $('#btnM3u').addEventListener('click', exportM3u);
 $('#btnImport').addEventListener('click', () => $('#fileImport').click());
@@ -1703,7 +1737,10 @@ $('#spCountry').addEventListener('change', e => {
 });
 $('#sleepOff').addEventListener('click', () => { setSleep(0); closeDialog($('#dlgSleep')); });
 $('#dlgSleepClose').addEventListener('click', () => closeDialog($('#dlgSleep')));
-document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) closeDialog(d); }));
+document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('click', e => { if (e.target === d) closeDialog(d); });
+  d.addEventListener('cancel', e => { e.preventDefault(); closeDialog(d); });   // tasto Esc
+});
 
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(entries => {
@@ -1720,6 +1757,46 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* ════════ navigazione e tema ════════ */
+/* Ogni sezione ha un indirizzo (#esplora, #mappa, #speciali, #preferiti, #recenti):
+   si può aprire direttamente e il tasto Indietro torna alla sezione precedente. */
+const VIEW_HASH = { explore: 'esplora', map: 'mappa', special: 'speciali', favs: 'preferiti', recent: 'recenti' };
+const HASH_VIEW = Object.fromEntries(Object.entries(VIEW_HASH).map(([v, h]) => [h, v]));
+
+function go(v, opts) {
+  opts = opts || {};
+  if (!VIEW_HASH[v]) return;
+  const changed = v !== view;
+  view = v;
+  if (opts.push !== false && changed) {
+    try { history.pushState({ view: v }, '', '#' + VIEW_HASH[v]); } catch (e) { /* cronologia non disponibile */ }
+  }
+  if (changed) window.scrollTo(0, 0);
+  render();
+}
+function viewFromHash() { return HASH_VIEW[location.hash.slice(1)] || null; }
+
+window.addEventListener('popstate', () => {
+  if (skipPop > 0) { skipPop--; return; }
+  const open = [...document.querySelectorAll('dialog[open]')].pop();
+  if (open) { closeDialog(open, true); return; }
+  const v = viewFromHash() || 'explore';
+  if (v !== view) go(v, { push: false });
+});
+
+function applyTheme(t) {
+  const root = document.documentElement;
+  if (!t || t === 'auto') delete root.dataset.theme; else root.dataset.theme = t;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#16120e';
+  readColors(); queueDraw();
+}
+document.querySelectorAll('#themeSeg input').forEach(r => {
+  r.checked = r.value === (prefs.theme || 'auto');
+  r.addEventListener('change', () => { prefs.theme = r.value; savePrefs(); applyTheme(r.value); });
+});
+applyTheme(prefs.theme || 'auto');
+
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
 if (last && last.stationuuid) {
@@ -1728,6 +1805,8 @@ if (last && last.stationuuid) {
   setStatus('paused', 'Ultima ascoltata · ' + stationLine(current));
 }
 buildCats();
+view = viewFromHash() || 'explore';
+try { history.replaceState({ view }, '', location.hash ? location.href : location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
 render();
 loadTags();
 loadCountries();

@@ -215,7 +215,7 @@ $('#zOut').addEventListener('click', () => { const c = centerLL(); flyTo(c[0], c
 /* porta il mappamondo sulla radio: posizione esatta se registrata, altrimenti il centro del suo paese */
 function showOnMap(st) {
   if (!st) return toast('Nessuna radio in ascolto.');
-  if (view !== 'map') { view = 'map'; window.scrollTo(0, 0); render(); }
+  if (view !== 'map') go('map');
   if (!mapReady) return;
   const cc = st.countrycode;
   const feat = cc ? countryFeats.find(f => f.properties.a === cc) || null : null;
@@ -258,7 +258,7 @@ $('#mapCountry').addEventListener('click', e => {
   prefs.cc = cc; savePrefs();
   $('#country').value = cc;
   if ($('#country').value !== cc) prefs.cc = '';
-  view = 'explore'; window.scrollTo(0, 0);
+  go('explore');
   loadPage(true); render();
 });
 if (window.matchMedia) {

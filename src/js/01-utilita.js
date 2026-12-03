@@ -74,6 +74,16 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
 }
-function openDialog(d) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
-function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
+/* finestre: ognuna aggiunge un passo alla cronologia, così il tasto Indietro la chiude invece di uscire */
+function openDialog(d) {
+  if (d.open) return;
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  try { history.pushState({ dlg: d.id }, '', location.href); } catch (e) { /* cronologia non disponibile */ }
+}
+function closeDialog(d, fromHistory) {
+  if (!d.open && !d.hasAttribute('open')) return;
+  if (typeof d.close === 'function') d.close(); else d.removeAttribute('open');
+  if (!fromHistory && history.state && history.state.dlg === d.id) { skipPop++; history.back(); }
+}
+let skipPop = 0;   // passi «indietro» fatti dal codice, da non trattare come navigazione
 

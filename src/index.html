@@ -6,6 +6,7 @@
 <title>Etere — le webradio del mondo</title>
 <meta name="description" content="Ascolta le webradio di tutto il mondo: ricerca per nome, paese e genere, preferiti e timer di spegnimento.">
 <meta name="theme-color" content="#16120e">
+<script>try{var t=(JSON.parse(localStorage.getItem('etere.v1.prefs')||'{}')||{}).theme;if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Etere">
@@ -161,6 +162,13 @@
     <input type="checkbox" id="optHttps">
     <span>Mostra solo le radio con flusso sicuro (HTTPS). Consigliato quando l'app è pubblicata su un sito HTTPS: le altre verrebbero bloccate dal browser.</span>
   </label>
+  <h3>Tema</h3>
+  <div class="seg" role="radiogroup" aria-label="Tema" id="themeSeg">
+    <label><input type="radio" name="theme" value="auto"> Automatico</label>
+    <label><input type="radio" name="theme" value="light"> Chiaro</label>
+    <label><input type="radio" name="theme" value="dark"> Scuro</label>
+    <label><input type="radio" name="theme" value="night"> Notte</label>
+  </div>
   <h3>Dati</h3>
   <p id="infoStats">Preferiti e ascolti recenti restano salvati solo su questo dispositivo.</p>
   <div class="row">

@@ -11,9 +11,7 @@ if (!$('#order').value) { prefs.order = 'clickcount'; $('#order').value = 'click
 $('#order').addEventListener('change', e => { prefs.order = e.target.value; savePrefs(); loadPage(true); });
 $('#btnRandom').addEventListener('click', randomStation);
 
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-  view = t.dataset.view; window.scrollTo(0, 0); render();
-}));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => go(t.dataset.view)));
 $('#btnExport').addEventListener('click', exportFavs);
 $('#btnM3u').addEventListener('click', exportM3u);
 $('#btnImport').addEventListener('click', () => $('#fileImport').click());
@@ -69,7 +67,10 @@ $('#spCountry').addEventListener('change', e => {
 });
 $('#sleepOff').addEventListener('click', () => { setSleep(0); closeDialog($('#dlgSleep')); });
 $('#dlgSleepClose').addEventListener('click', () => closeDialog($('#dlgSleep')));
-document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) closeDialog(d); }));
+document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('click', e => { if (e.target === d) closeDialog(d); });
+  d.addEventListener('cancel', e => { e.preventDefault(); closeDialog(d); });   // tasto Esc
+});
 
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(entries => {

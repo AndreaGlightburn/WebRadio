@@ -6,6 +6,8 @@ if (last && last.stationuuid) {
   setStatus('paused', 'Ultima ascoltata · ' + stationLine(current));
 }
 buildCats();
+view = viewFromHash() || 'explore';
+try { history.replaceState({ view }, '', location.hash ? location.href : location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
 render();
 loadTags();
 loadCountries();

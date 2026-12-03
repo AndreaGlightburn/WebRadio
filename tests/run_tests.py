@@ -401,6 +401,33 @@ async def service_worker_cache_isolate_e_avvio_offline(b, api):
     ok(not await pg.locator('#netbar').is_hidden(), 'avviso offline non mostrato all\'avvio senza rete')
     await ctx.close()
 
+@test
+async def tema_e_tasto_indietro(b, api):
+    ctx, pg, err = await open_app(b, api)
+    ok(pg.url.endswith('#esplora'), f'indirizzo iniziale: {pg.url}')
+    await pg.click('.tab[data-view="map"]'); await pg.wait_for_timeout(300)
+    await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(300)
+    ok(pg.url.endswith('#preferiti'), f'indirizzo: {pg.url}')
+    await pg.click('#btnInfo'); await pg.wait_for_timeout(200)
+    await pg.go_back(); await pg.wait_for_timeout(300)
+    ok(await pg.locator('dialog[open]').count() == 0, 'Indietro non ha chiuso la finestra')
+    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'favs', 'Indietro ha cambiato sezione invece di chiudere la finestra')
+    await pg.go_back(); await pg.wait_for_timeout(300)
+    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'map', 'Indietro non è tornato alla mappa')
+    # chiusura con il pulsante: la cronologia non deve restare sporca
+    await pg.click('#btnInfo'); await pg.wait_for_timeout(200); await pg.click('#dlgInfoClose'); await pg.wait_for_timeout(300)
+    await pg.go_back(); await pg.wait_for_timeout(300)
+    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'explore', 'dopo Chiudi + Indietro non si è tornati a Esplora')
+    # tema notte, mantenuto alla riapertura
+    await pg.click('#btnInfo'); await pg.check('#themeSeg input[value="night"]'); await pg.wait_for_timeout(200)
+    ok(await pg.evaluate("document.documentElement.dataset.theme") == 'night', 'tema notte non applicato')
+    await pg.click('#dlgInfoClose'); await pg.wait_for_timeout(200)
+    await pg.evaluate("location.hash = 'mappa'"); await pg.reload(); await pg.wait_for_timeout(700)
+    ok(await pg.evaluate("document.documentElement.dataset.theme") == 'night', 'tema non mantenuto')
+    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'map', 'link #mappa non apre la mappa')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
 # ───────────────────────── esecuzione
 async def main():
     os.makedirs(OUT, exist_ok=True)
