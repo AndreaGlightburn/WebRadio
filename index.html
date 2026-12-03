@@ -853,6 +853,12 @@ const audio = new Audio();
 audio.preload = 'none';
 audio.volume = Math.min(1, Math.max(0, Number(prefs.vol) || 1));
 let hls = null, hlsLoader = null, playToken = 0, tryList = [], tryIdx = 0, wantPlaying = false;
+/* Sessione d'ascolto (T03/T06): una per ogni avvio di una radio.
+   played: l'audio è partito almeno una volta → da lì in poi le interruzioni si gestiscono con la riconnessione;
+   counted: ascolto già registrato (recenti + clic all'archivio) — una volta sola, al primo audio reale. */
+let sess = null, retryTimer = null, watchdog = null, waitingOnline = false, lastReset = 0;
+const RETRY_MS = [1000, 2000, 4000, 8000, 16000, 30000];   // attese tra i tentativi (con variazione casuale ±30%)
+const STALL_MS = 15000;                                    // audio fermo senza errori per questo tempo → riconnessione
 const PLAY_ICON = '<path d="M8 5v14l11-7z"/>', PAUSE_ICON = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
 
 function loadHls() {
@@ -920,14 +926,72 @@ function play(st, source) {
   showPlayer(st);
   markCurrent();
   queueDraw();
-  addRecent(st);
-  if (view === 'recent') render();
   extFail = null;
+  clearTimers();
+  sess = { played: false, counted: false, retries: 0, lastTime: 0, lastProgress: Date.now() };
   tryList = candidates(st); tryIdx = 0;
   wantPlaying = true;
   attempt(++playToken);
-  // segnala l'ascolto all'archivio: serve alle classifiche di popolarità
-  api('url/' + encodeURIComponent(st.stationuuid)).catch(() => {});
+}
+
+/* primo audio reale della sessione: solo ora l'ascolto entra nei recenti e si segnala all'archivio (T06) */
+function countListen() {
+  if (!sess || sess.counted || !current) return;
+  sess.counted = true;
+  addRecent(current);
+  if (view === 'recent') render();
+  api('url/' + encodeURIComponent(current.stationuuid)).catch(() => {});   // serve alle classifiche di popolarità
+}
+
+function clearTimers() {
+  clearTimeout(retryTimer); retryTimer = null;
+  clearInterval(watchdog); watchdog = null;
+  waitingOnline = false;
+}
+function resetAudio() {
+  lastReset = Date.now();
+  killHls();
+  audio.removeAttribute('src');
+  try { audio.load(); } catch (e) { /* nulla da scaricare */ }
+}
+
+/* l'audio si è interrotto dopo essere partito: nuovi tentativi con attese crescenti (T03) */
+function connectionLost() {
+  if (!wantPlaying || !current || !sess) return;
+  if (!sess.played) return nextCandidate(playToken);   // ancora in fase di primo collegamento
+  clearTimers();
+  resetAudio();
+  playToken++;
+  if (navigator.onLine === false) {
+    waitingOnline = true;
+    return setStatus('loading', 'Connessione assente: riprendo appena torna la rete');
+  }
+  if (sess.retries >= RETRY_MS.length) {
+    wantPlaying = false;
+    return setStatus('error', 'Connessione persa. Tocca ▶ per riprovare');
+  }
+  const wait = Math.round(RETRY_MS[sess.retries++] * (0.7 + Math.random() * 0.6));
+  setStatus('loading', 'Riconnessione tra ' + Math.max(1, Math.round(wait / 1000)) + ' s (tentativo ' + sess.retries + ' di ' + RETRY_MS.length + ')');
+  const token = playToken;
+  retryTimer = setTimeout(() => reconnectNow(token), wait);
+}
+function reconnectNow(token) {
+  if (!wantPlaying || !current || (token != null && token !== playToken)) return;
+  clearTimers();
+  tryList = candidates(current); tryIdx = 0;
+  setStatus('loading', 'Riconnessione…');
+  attempt(++playToken);
+}
+
+/* sorveglianza: audio che dichiara di suonare ma non avanza */
+function startWatchdog() {
+  clearInterval(watchdog);
+  sess.lastTime = audio.currentTime; sess.lastProgress = Date.now();
+  watchdog = setInterval(() => {
+    if (!wantPlaying || !sess || audio.paused) return;
+    if (audio.currentTime > sess.lastTime + 0.2) { sess.lastTime = audio.currentTime; sess.lastProgress = Date.now(); return; }
+    if (Date.now() - sess.lastProgress > STALL_MS) connectionLost();
+  }, 3000);
 }
 
 async function resolvePlaylist(url) {
@@ -958,7 +1022,7 @@ async function attempt(token) {
       if (token !== playToken) return;
       if (!Hls || !Hls.isSupported()) return failed(token, 'Questo browser non riproduce i flussi HLS.');
       hls = new Hls({ enableWorker: true });
-      hls.on(Hls.Events.ERROR, (evt, data) => { if (data && data.fatal && token === playToken) nextCandidate(token); });
+      hls.on(Hls.Events.ERROR, (evt, data) => { if (data && data.fatal && token === playToken) connectionLost(); });
       hls.loadSource(url);
       hls.attachMedia(audio);
     } else {
@@ -979,9 +1043,10 @@ function nextCandidate(token) {
 }
 function failed(token, msg) {
   if (token !== playToken) return;
+  if (!msg && sess && sess.played) return connectionLost();   // era partita: si ritenta, senza finestra
   wantPlaying = false;
-  killHls();
-  audio.removeAttribute('src'); try { audio.load(); } catch (e) { /* nulla da scaricare */ }
+  clearTimers();
+  resetAudio();
   // radio raggiungibile solo in http: niente da fare dentro l'app, si offre l'ascolto esterno
   const plain = current && [current.url_resolved, current.url].map(safeUrl).find(u => /^http:/i.test(u));
   const insecure = location.protocol === 'https:' && !!plain;
@@ -1014,8 +1079,10 @@ function showHttpDialog(st, url, insecure) {
 }
 function stop() {
   wantPlaying = false; playToken++;
-  killHls();
-  audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch (e) { /* nulla da scaricare */ }
+  clearTimers();
+  lastReset = Date.now();
+  audio.pause();
+  resetAudio();
   if (current) setStatus('paused', 'In pausa · ' + stationLine(current));
 }
 function toggle() {
@@ -1029,11 +1096,32 @@ function step(dir) {
   if (next) play(next);
 }
 
-audio.addEventListener('playing', () => { if (current && wantPlaying) setStatus('playing', 'In onda · ' + stationLine(current)); });
-audio.addEventListener('waiting', () => { if (wantPlaying) setStatus('loading', 'Buffer in corso…'); });
-audio.addEventListener('error', () => { if (wantPlaying && !hls) nextCandidate(playToken); });
-audio.addEventListener('pause', () => { if (wantPlaying && current && !audio.ended) { /* pausa dal sistema (cuffie, chiamata) */ wantPlaying = false; setStatus('paused', 'In pausa · ' + stationLine(current)); } });
-audio.addEventListener('ended', () => { if (wantPlaying) attempt(playToken); });
+audio.addEventListener('playing', () => {
+  if (!current || !wantPlaying || !sess) return;
+  sess.played = true; sess.retries = 0;
+  clearTimeout(retryTimer); retryTimer = null; waitingOnline = false;
+  setStatus('playing', 'In onda · ' + stationLine(current));
+  countListen();
+  startWatchdog();
+});
+audio.addEventListener('waiting', () => { if (wantPlaying && sess && sess.played) setStatus('loading', 'Buffer in corso…'); });
+audio.addEventListener('error', () => {
+  if (!wantPlaying || hls || Date.now() - lastReset < 300) return;
+  if (sess && sess.played) connectionLost(); else nextCandidate(playToken);
+});
+audio.addEventListener('pause', () => {
+  // pausa decisa dal sistema (cuffie scollegate, chiamata): si rispetta, niente riconnessione
+  if (Date.now() - lastReset < 500 || audio.ended || !wantPlaying || !current) return;
+  wantPlaying = false; clearTimers();
+  setStatus('paused', 'In pausa · ' + stationLine(current));
+});
+audio.addEventListener('ended', () => { if (wantPlaying) connectionLost(); });   // una diretta non dovrebbe finire
+window.addEventListener('offline', () => {
+  if (wantPlaying && sess && sess.played) setStatus('loading', 'Connessione assente: la radio riprende appena torna la rete');
+});
+window.addEventListener('online', () => {
+  if (wantPlaying && current && (waitingOnline || retryTimer)) { if (sess) sess.retries = 0; reconnectNow(null); }
+});
 
 if ('mediaSession' in navigator) {
   const set = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) { /* azione non supportata */ } };

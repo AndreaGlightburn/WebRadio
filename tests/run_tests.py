@@ -253,6 +253,66 @@ async def paesi_e_generi_in_cache(b, api):
     ok(n == 1, f'elenco paesi scaricato {n} volte in due aperture')
     await ctx.close()
 
+@test
+async def ascolto_registrato_solo_se_suona(b, api):
+    api.search = lambda q: [BAD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_selector('#dlgHttp[open]', timeout=30000)
+    rec = await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.recents')||'[]').length")
+    clicks = sum(1 for h, p, q in api.calls if '/url/' in p)
+    ok(rec == 0, f'radio muta finita nei recenti ({rec})')
+    ok(clicks == 0, f'ascolto segnalato all\'archivio per una radio muta ({clicks})')
+    await ctx.close()
+
+@test
+async def riconnessione_dopo_interruzione(b, api):
+    # il tono dura 4 s e poi lo stream "cade": il player deve ricollegarsi da solo
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('Riconnessione')", timeout=10000)
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=10000)
+    hits = api.stream_hits.count('ok1')
+    clicks = sum(1 for h, p, q in api.calls if '/url/' in p)
+    ok(hits >= 2, f'stream richiesto {hits} volte')
+    ok(clicks == 1, f'ascolto segnalato {clicks} volte (atteso 1)')
+    ok(not await pg.locator('#dlgHttp[open]').count(), 'finestra lettore esterno aperta durante la riconnessione')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def offline_attende_e_riprende(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await ctx.set_offline(True)
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('Connessione assente')", timeout=12000)
+    await pg.wait_for_timeout(1500)
+    await ctx.set_offline(False)
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=10000)
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def pausa_e_ripresa_manuale(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await pg.click('#pToggle'); await pg.wait_for_timeout(1500)
+    s = await pg.locator('#pStatus').inner_text()
+    ok(s.startswith('In pausa'), f'dopo pausa: {s}')
+    n = api.stream_hits.count('ok1')
+    await pg.wait_for_timeout(2000)
+    ok(api.stream_hits.count('ok1') == n, 'in pausa il player si è ricollegato da solo')
+    await pg.click('#pToggle')
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
 # ───────────────────────── esecuzione
 async def main():
     os.makedirs(OUT, exist_ok=True)
