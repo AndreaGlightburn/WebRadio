@@ -153,6 +153,7 @@ async function loadPage(reset) {
       return loadPage(false);
     }
     results.push(...fresh);
+    if (results.length === fresh.length && fresh.length) store.set('lastResults', fresh.slice(0, PAGE));   // per l'uso offline (T07)
     loading = false;
     if (view === 'explore') {
       listEl.append(...fresh.map(s => rowNode(s, results)));
@@ -162,6 +163,15 @@ async function loadPage(reset) {
   } catch (e) {
     if (my !== reqId || isAbort(e)) return;
     loading = false;
+    if (navigator.onLine === false && !results.length) {
+      // offline: si mostrano gli ultimi risultati salvati, segnalandolo
+      const saved = cleanList(store.get('lastResults', []));
+      if (saved.length) {
+        results = saved; seen = new Set(saved.map(s => s.stationuuid)); done = true;
+        if (view === 'explore') { listEl.replaceChildren(...results.map(s => rowNode(s, results))); setState('text', 'Sei offline: questi sono gli ultimi risultati salvati.'); }
+        return;
+      }
+    }
     if (view === 'explore') setState('error', navigator.onLine === false
       ? 'Sei offline: la ricerca riprenderà quando torna la connessione.' : null);
   }

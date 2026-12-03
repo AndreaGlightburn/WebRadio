@@ -1,5 +1,61 @@
 # Changelog
 
+## 1.5 — 2026-12-03 · Fase 1 (stabilità)
+
+**Codice in moduli (T04)**
+- `src/index.html` (struttura), `src/css/app.css`, `src/js/01-utilita.js` … `12-avvio.js`. `python3 tools/build.py` ricompone l'unico `index.html` per GitHub Pages; `--check` verifica che sia aggiornato. La prima ricomposizione era identica al byte alla 1.4.1.
+
+**Richieste all'archivio (T02)**
+- Tempo massimo 8 s per richiesta; se un server non risponde entro 1,5 s parte in parallelo il successivo, vince il primo che risponde.
+- Le ricerche superate (digitazione, cambio filtri, mappa) vengono annullate.
+- Cache: ricerche 2 min in memoria, Speciali 10 min, paesi e generi 24 h sul dispositivo, statistiche 1 h.
+
+**Player (T03, T06)**
+- Dopo che una radio è partita, un'interruzione non apre più la finestra «lettore esterno»: il player si ricollega da solo, fino a 6 tentativi con attese crescenti (1–30 s, variazione ±30%), poi «Connessione persa».
+- Senza rete aspetta e riprende da solo quando la connessione torna.
+- Audio fermo per 15 s senza errori → riconnessione.
+- La pausa decisa dal sistema (cuffie, chiamata) viene rispettata.
+- Recenti e segnalazione d'ascolto all'archivio solo al primo audio reale, una volta per sessione.
+
+**Import (T05)**
+- File al massimo 2 MB e 5.000 voci; riconosce l'export di Etere (`app`, `version`) e gli elenchi semplici; rifiuta file di versioni più recenti o di altre app.
+- Anteprima con radio nuove, già presenti e non valide; i preferiti cambiano solo dopo «Importa». L'export ora contiene anche la data.
+
+**Offline (T07)**
+- Barra «Sei offline» sotto il titolo, avviso «Connessione tornata».
+- Senza rete la scheda Esplora mostra gli ultimi risultati salvati.
+
+**Test automatici** — `python3 tests/run_tests.py` (Chrome headless, archivio e stream simulati, pagina in https):
+
+```
+OK   avvio_senza_errori                              0.9s  
+OK   ricerca_allargata_al_mondo                      2.1s  
+OK   ultima_riga_sopra_il_player                     2.1s  
+OK   larghezze_senza_scorrimento_orizzontale         7.4s  
+OK   player_stazione_che_suona                       1.0s  
+OK   player_stazione_muta_propone_lettore_esterno    0.9s  
+OK   radio_solo_http_segnalata                       0.9s  
+OK   mappa_mostra_la_radio                           2.7s  
+OK   speciali_paese_e_concorrenza                    3.9s  
+OK   server_lento_non_blocca                         4.3s  
+OK   ricerche_superate_scartate                      2.7s  
+OK   paesi_e_generi_in_cache                         1.5s  
+OK   ascolto_registrato_solo_se_suona                0.9s  
+OK   riconnessione_dopo_interruzione                 5.8s  
+OK   offline_attende_e_riprende                      6.3s  
+OK   pausa_e_ripresa_manuale                         4.5s  
+OK   import_con_anteprima                            1.9s  
+OK   import_rifiuta_file_non_validi                  4.5s  
+OK   offline_avviso_e_ultimi_risultati               4.2s  
+OK   service_worker_cache_isolate_e_avvio_offline    4.2s  
+20/20 superati
+```
+
+Non eseguiti (da fare sul telefono): ascolto reale prolungato, schermata di blocco e cuffie, interruzioni di rete vere, app installata. La sorveglianza dello stream fermo (15 s) è verificata solo nel codice, non con un test.
+
+**Peso** `index.html`: 228 KB (1.4.1: 216 KB). Cache `webradio-1.5`.
+**Rollback:** commit `bd3ad31` (1.4.1).
+
 ## 1.4.1 — 2026-12-01
 - La finestra «Apri in VLC / Apri nel browser / Copia indirizzo» ora compare per **ogni** radio che non parte, non solo per quelle dichiarate http (Radio24 aveva un indirizzo https che non rispondeva al browser). Testo diverso secondo la causa; toccando il nome nel player si riapre.
 - Link VLC corretto anche per indirizzi https.

@@ -14,8 +14,24 @@ Mappa: Natural Earth via `world-atlas`; librerie `d3-geo` e `topojson-client` (I
 
 ## Modificare l'app
 
-Il sorgente è `src/index.src.html`. Dopo le modifiche rigenera `index.html`:
+I sorgenti sono in `src/`:
+
+- `src/index.html` — struttura della pagina
+- `src/css/app.css` — stile
+- `src/js/01-utilita.js` … `12-avvio.js` — codice, in ordine di caricamento
+
+Dopo le modifiche rigenera `index.html` (l'unico file pubblicato su GitHub Pages):
 
 ```
-python3 tools/build.py src/index.src.html tools/geo.min.js tools/world.json index.html
+python3 tools/build.py
 ```
+
+## Test
+
+```
+pip install playwright
+python3 tests/run_tests.py          # tutti
+python3 tests/run_tests.py player   # solo quelli che contengono "player"
+```
+
+I test aprono l'app in Chrome senza interfaccia, con l'archivio radio e gli stream simulati: nessuna richiesta esce su internet. Le modifiche sono descritte in `CHANGELOG.md`.

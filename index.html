@@ -217,6 +217,8 @@ a.btn[hidden]{display:none}
   .playing .eq i{height:70%}
   .dial i{transition:none}
 }
+.netbar{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--red);color:#fff;font-size:13px;line-height:1.35}
+.netbar[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -230,6 +232,7 @@ a.btn[hidden]{display:none}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
       </button>
     </div>
+    <div class="netbar" id="netbar" role="status" hidden>Sei offline: puoi sfogliare preferiti e recenti, l'ascolto riprende quando torna la rete.</div>
     <div class="dial" aria-hidden="true"><span id="dialLabel">In attesa di sintonia</span><i id="needle"></i></div>
     <div id="exploreTools">
       <div class="search">
@@ -369,9 +372,19 @@ a.btn[hidden]{display:none}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.4.1 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.5 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgImport" aria-labelledby="dlgImportT">
+  <h2 id="dlgImportT">Importa preferiti</h2>
+  <p id="impSummary"></p>
+  <ul class="steps" id="impList"></ul>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn small" id="impCancel" type="button">Annulla</button>
+    <button class="btn primary small" id="impOk" type="button">Importa</button>
   </div>
 </dialog>
 
@@ -571,7 +584,7 @@ function raceHosts(shared, path, qs, signal) {
     const budget = setTimeout(() => finish(reject, new Error('Tempo scaduto')), BUDGET_MS);
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
     const launch = () => {
-      if (done || next >= list.length || ctls.length >= MAX_PARALLEL_HOSTS + 2) return;
+      if (done || next >= list.length || ctls.length >= MAX_PARALLEL_HOSTS + 2) return false;
       const host = list[next++], ctl = new AbortController();
       ctls.push(ctl); pending++;
       fetchT('https://' + host + '/json/' + path + qs, BUDGET_MS, ctl.signal)
@@ -585,13 +598,13 @@ function raceHosts(shared, path, qs, signal) {
           pending--;
           if (done) return;
           if (!isAbort(e)) lastErr = e;
-          // errore immediato: si passa subito al server successivo
-          if (next < list.length) launch();
-          else if (!pending) finish(reject, lastErr);
+          // errore immediato: si passa subito al server successivo; se non ce ne sono altri e nessuno è in attesa, si chiude
+          if (!launch() && !pending) finish(reject, lastErr);
         });
       // se questo non risponde in fretta, parte in parallelo anche il successivo
       clearTimeout(hedge);
       if (ctls.length < MAX_PARALLEL_HOSTS) hedge = setTimeout(launch, HEDGE_MS);
+      return true;
     };
     launch();
   });
@@ -790,6 +803,7 @@ async function loadPage(reset) {
       return loadPage(false);
     }
     results.push(...fresh);
+    if (results.length === fresh.length && fresh.length) store.set('lastResults', fresh.slice(0, PAGE));   // per l'uso offline (T07)
     loading = false;
     if (view === 'explore') {
       listEl.append(...fresh.map(s => rowNode(s, results)));
@@ -799,6 +813,15 @@ async function loadPage(reset) {
   } catch (e) {
     if (my !== reqId || isAbort(e)) return;
     loading = false;
+    if (navigator.onLine === false && !results.length) {
+      // offline: si mostrano gli ultimi risultati salvati, segnalandolo
+      const saved = cleanList(store.get('lastResults', []));
+      if (saved.length) {
+        results = saved; seen = new Set(saved.map(s => s.stationuuid)); done = true;
+        if (view === 'explore') { listEl.replaceChildren(...results.map(s => rowNode(s, results))); setState('text', 'Sei offline: questi sono gli ultimi risultati salvati.'); }
+        return;
+      }
+    }
     if (view === 'explore') setState('error', navigator.onLine === false
       ? 'Sei offline: la ricerca riprenderà quando torna la connessione.' : null);
   }
@@ -822,7 +845,7 @@ function download(name, mime, text) {
 }
 function exportFavs() {
   if (!favs.length) return toast('Non ci sono preferiti da esportare.');
-  download('etere-preferiti.json', 'application/json', JSON.stringify({ app: 'etere', version: 1, stations: favs }, null, 2));
+  download('etere-preferiti.json', 'application/json', JSON.stringify({ app: 'etere', version: EXPORT_VERSION, exported: new Date().toISOString(), stations: favs }, null, 2));
 }
 function exportM3u() {
   if (!favs.length) return toast('Non ci sono preferiti da esportare.');
@@ -830,22 +853,58 @@ function exportM3u() {
   for (const f of favs) { lines.push('#EXTINF:-1,' + f.name.replace(/[\r\n]+/g, ' ')); lines.push(safeUrl(f.url_resolved) || safeUrl(f.url)); }
   download('etere-preferiti.m3u', 'audio/x-mpegurl', lines.join('\n') + '\n');
 }
+/* Import (T05): file al massimo 2 MB e 5.000 voci, schema riconosciuto, anteprima prima di unire.
+   Formati accettati: { app:"etere", version:1, stations:[…] } (export di Etere) oppure un elenco semplice […]. */
+const IMPORT_MAX_BYTES = 2 * 1024 * 1024, IMPORT_MAX_ITEMS = 5000, EXPORT_VERSION = 1;
+let pendingImport = null;
+function parseImport(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return { error: 'Il file non è in formato JSON.' }; }
+  let arr = null;
+  if (Array.isArray(data)) arr = data;
+  else if (data && typeof data === 'object' && Array.isArray(data.stations)) {
+    if (data.app && data.app !== 'etere') return { error: 'Il file non è un export di Etere.' };
+    if (Number(data.version) > EXPORT_VERSION) return { error: 'Il file viene da una versione più recente di Etere: aggiorna l\'app e riprova.' };
+    arr = data.stations;
+  }
+  if (!arr) return { error: 'Nel file non c\'è un elenco di radio.' };
+  if (arr.length > IMPORT_MAX_ITEMS) return { error: 'Il file contiene ' + nf.format(arr.length) + ' voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
+  const fresh = [], seenIds = new Set();
+  let dup = 0, bad = 0;
+  for (const raw of arr) {
+    if (!raw || typeof raw !== 'object') { bad++; continue; }
+    const s = slim(raw);
+    if (!s.stationuuid || !(safeUrl(s.url_resolved) || safeUrl(s.url))) { bad++; continue; }
+    if (isFav(s.stationuuid) || seenIds.has(s.stationuuid)) { dup++; continue; }
+    seenIds.add(s.stationuuid); fresh.push(s);
+  }
+  return { fresh, dup, bad, total: arr.length };
+}
 async function importFavs(file) {
-  try {
-    const data = JSON.parse(await file.text());
-    const arr = Array.isArray(data) ? data : (data && Array.isArray(data.stations) ? data.stations : null);
-    if (!arr) throw new Error('formato');
-    let added = 0;
-    for (const raw of arr) {
-      if (!raw || typeof raw !== 'object') continue;
-      const s = slim(raw);
-      if (!s.stationuuid || !(safeUrl(s.url_resolved) || safeUrl(s.url)) || isFav(s.stationuuid)) continue;
-      favs.push(s); added++;
-    }
-    store.set('favs', favs);
-    toast(added ? 'Importate ' + added + ' radio.' : 'Nessuna radio nuova nel file.');
-    render();
-  } catch (e) { toast('Il file non è un elenco di preferiti valido.'); }
+  if (file.size > IMPORT_MAX_BYTES) return toast('File troppo grande: il massimo è 2 MB.');
+  let res;
+  try { res = parseImport(await file.text()); } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
+  if (res.error) return toast(res.error);
+  pendingImport = res.fresh;
+  $('#impSummary').textContent = res.fresh.length
+    ? 'Nel file ci sono ' + nf.format(res.total) + ' voci. Verranno aggiunte ' + nf.format(res.fresh.length) + ' radio ai preferiti.'
+    : 'Nel file ci sono ' + nf.format(res.total) + ' voci, ma nessuna radio nuova da aggiungere.';
+  const list = $('#impList');
+  list.replaceChildren(...res.fresh.slice(0, 8).map(s => el('li', null, s.name)));
+  if (res.fresh.length > 8) list.append(el('li', null, '… e altre ' + nf.format(res.fresh.length - 8)));
+  if (res.dup) list.append(el('li', null, nf.format(res.dup) + ' già presenti: saltate'));
+  if (res.bad) list.append(el('li', null, nf.format(res.bad) + ' non valide: scartate'));
+  $('#impOk').hidden = !res.fresh.length;
+  openDialog($('#dlgImport'));
+}
+function confirmImport() {
+  if (!pendingImport || !pendingImport.length) return closeDialog($('#dlgImport'));
+  favs.push(...pendingImport);
+  store.set('favs', favs);
+  toast('Importate ' + nf.format(pendingImport.length) + ' radio.');
+  pendingImport = null;
+  closeDialog($('#dlgImport'));
+  render();
 }
 
 /* ════════ riproduzione ════════ */
@@ -1593,6 +1652,18 @@ $('#btnExport').addEventListener('click', exportFavs);
 $('#btnM3u').addEventListener('click', exportM3u);
 $('#btnImport').addEventListener('click', () => $('#fileImport').click());
 $('#fileImport').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importFavs(f); e.target.value = ''; });
+$('#impOk').addEventListener('click', confirmImport);
+$('#impCancel').addEventListener('click', () => { pendingImport = null; closeDialog($('#dlgImport')); });
+
+/* stato della rete (T07) */
+function showNet() { $('#netbar').hidden = navigator.onLine !== false; }
+window.addEventListener('offline', showNet);
+window.addEventListener('online', () => {
+  showNet();
+  toast('Connessione tornata.');
+  if (view === 'explore' && !results.length) loadPage(true);
+});
+showNet();
 $('#btnClearRecent').addEventListener('click', () => { recents = []; store.set('recents', recents); render(); });
 
 $('#pToggle').addEventListener('click', toggle);

@@ -16,7 +16,7 @@ function download(name, mime, text) {
 }
 function exportFavs() {
   if (!favs.length) return toast('Non ci sono preferiti da esportare.');
-  download('etere-preferiti.json', 'application/json', JSON.stringify({ app: 'etere', version: 1, stations: favs }, null, 2));
+  download('etere-preferiti.json', 'application/json', JSON.stringify({ app: 'etere', version: EXPORT_VERSION, exported: new Date().toISOString(), stations: favs }, null, 2));
 }
 function exportM3u() {
   if (!favs.length) return toast('Non ci sono preferiti da esportare.');
@@ -24,21 +24,57 @@ function exportM3u() {
   for (const f of favs) { lines.push('#EXTINF:-1,' + f.name.replace(/[\r\n]+/g, ' ')); lines.push(safeUrl(f.url_resolved) || safeUrl(f.url)); }
   download('etere-preferiti.m3u', 'audio/x-mpegurl', lines.join('\n') + '\n');
 }
+/* Import (T05): file al massimo 2 MB e 5.000 voci, schema riconosciuto, anteprima prima di unire.
+   Formati accettati: { app:"etere", version:1, stations:[…] } (export di Etere) oppure un elenco semplice […]. */
+const IMPORT_MAX_BYTES = 2 * 1024 * 1024, IMPORT_MAX_ITEMS = 5000, EXPORT_VERSION = 1;
+let pendingImport = null;
+function parseImport(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return { error: 'Il file non è in formato JSON.' }; }
+  let arr = null;
+  if (Array.isArray(data)) arr = data;
+  else if (data && typeof data === 'object' && Array.isArray(data.stations)) {
+    if (data.app && data.app !== 'etere') return { error: 'Il file non è un export di Etere.' };
+    if (Number(data.version) > EXPORT_VERSION) return { error: 'Il file viene da una versione più recente di Etere: aggiorna l\'app e riprova.' };
+    arr = data.stations;
+  }
+  if (!arr) return { error: 'Nel file non c\'è un elenco di radio.' };
+  if (arr.length > IMPORT_MAX_ITEMS) return { error: 'Il file contiene ' + nf.format(arr.length) + ' voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
+  const fresh = [], seenIds = new Set();
+  let dup = 0, bad = 0;
+  for (const raw of arr) {
+    if (!raw || typeof raw !== 'object') { bad++; continue; }
+    const s = slim(raw);
+    if (!s.stationuuid || !(safeUrl(s.url_resolved) || safeUrl(s.url))) { bad++; continue; }
+    if (isFav(s.stationuuid) || seenIds.has(s.stationuuid)) { dup++; continue; }
+    seenIds.add(s.stationuuid); fresh.push(s);
+  }
+  return { fresh, dup, bad, total: arr.length };
+}
 async function importFavs(file) {
-  try {
-    const data = JSON.parse(await file.text());
-    const arr = Array.isArray(data) ? data : (data && Array.isArray(data.stations) ? data.stations : null);
-    if (!arr) throw new Error('formato');
-    let added = 0;
-    for (const raw of arr) {
-      if (!raw || typeof raw !== 'object') continue;
-      const s = slim(raw);
-      if (!s.stationuuid || !(safeUrl(s.url_resolved) || safeUrl(s.url)) || isFav(s.stationuuid)) continue;
-      favs.push(s); added++;
-    }
-    store.set('favs', favs);
-    toast(added ? 'Importate ' + added + ' radio.' : 'Nessuna radio nuova nel file.');
-    render();
-  } catch (e) { toast('Il file non è un elenco di preferiti valido.'); }
+  if (file.size > IMPORT_MAX_BYTES) return toast('File troppo grande: il massimo è 2 MB.');
+  let res;
+  try { res = parseImport(await file.text()); } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
+  if (res.error) return toast(res.error);
+  pendingImport = res.fresh;
+  $('#impSummary').textContent = res.fresh.length
+    ? 'Nel file ci sono ' + nf.format(res.total) + ' voci. Verranno aggiunte ' + nf.format(res.fresh.length) + ' radio ai preferiti.'
+    : 'Nel file ci sono ' + nf.format(res.total) + ' voci, ma nessuna radio nuova da aggiungere.';
+  const list = $('#impList');
+  list.replaceChildren(...res.fresh.slice(0, 8).map(s => el('li', null, s.name)));
+  if (res.fresh.length > 8) list.append(el('li', null, '… e altre ' + nf.format(res.fresh.length - 8)));
+  if (res.dup) list.append(el('li', null, nf.format(res.dup) + ' già presenti: saltate'));
+  if (res.bad) list.append(el('li', null, nf.format(res.bad) + ' non valide: scartate'));
+  $('#impOk').hidden = !res.fresh.length;
+  openDialog($('#dlgImport'));
+}
+function confirmImport() {
+  if (!pendingImport || !pendingImport.length) return closeDialog($('#dlgImport'));
+  favs.push(...pendingImport);
+  store.set('favs', favs);
+  toast('Importate ' + nf.format(pendingImport.length) + ' radio.');
+  pendingImport = null;
+  closeDialog($('#dlgImport'));
+  render();
 }
 

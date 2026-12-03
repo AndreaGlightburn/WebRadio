@@ -18,6 +18,18 @@ $('#btnExport').addEventListener('click', exportFavs);
 $('#btnM3u').addEventListener('click', exportM3u);
 $('#btnImport').addEventListener('click', () => $('#fileImport').click());
 $('#fileImport').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importFavs(f); e.target.value = ''; });
+$('#impOk').addEventListener('click', confirmImport);
+$('#impCancel').addEventListener('click', () => { pendingImport = null; closeDialog($('#dlgImport')); });
+
+/* stato della rete (T07) */
+function showNet() { $('#netbar').hidden = navigator.onLine !== false; }
+window.addEventListener('offline', showNet);
+window.addEventListener('online', () => {
+  showNet();
+  toast('Connessione tornata.');
+  if (view === 'explore' && !results.length) loadPage(true);
+});
+showNet();
 $('#btnClearRecent').addEventListener('click', () => { recents = []; store.set('recents', recents); render(); });
 
 $('#pToggle').addEventListener('click', toggle);

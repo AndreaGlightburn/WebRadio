@@ -201,3 +201,5 @@ a.btn[hidden]{display:none}
   .playing .eq i{height:70%}
   .dial i{transition:none}
 }
+.netbar{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--red);color:#fff;font-size:13px;line-height:1.35}
+.netbar[hidden]{display:none}

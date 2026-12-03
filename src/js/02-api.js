@@ -57,7 +57,7 @@ function raceHosts(shared, path, qs, signal) {
     const budget = setTimeout(() => finish(reject, new Error('Tempo scaduto')), BUDGET_MS);
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
     const launch = () => {
-      if (done || next >= list.length || ctls.length >= MAX_PARALLEL_HOSTS + 2) return;
+      if (done || next >= list.length || ctls.length >= MAX_PARALLEL_HOSTS + 2) return false;
       const host = list[next++], ctl = new AbortController();
       ctls.push(ctl); pending++;
       fetchT('https://' + host + '/json/' + path + qs, BUDGET_MS, ctl.signal)
@@ -71,13 +71,13 @@ function raceHosts(shared, path, qs, signal) {
           pending--;
           if (done) return;
           if (!isAbort(e)) lastErr = e;
-          // errore immediato: si passa subito al server successivo
-          if (next < list.length) launch();
-          else if (!pending) finish(reject, lastErr);
+          // errore immediato: si passa subito al server successivo; se non ce ne sono altri e nessuno è in attesa, si chiude
+          if (!launch() && !pending) finish(reject, lastErr);
         });
       // se questo non risponde in fretta, parte in parallelo anche il successivo
       clearTimeout(hedge);
       if (ctls.length < MAX_PARALLEL_HOSTS) hedge = setTimeout(launch, HEDGE_MS);
+      return true;
     };
     launch();
   });

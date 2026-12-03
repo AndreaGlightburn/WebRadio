@@ -26,6 +26,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
       </button>
     </div>
+    <div class="netbar" id="netbar" role="status" hidden>Sei offline: puoi sfogliare preferiti e recenti, l'ascolto riprende quando torna la rete.</div>
     <div class="dial" aria-hidden="true"><span id="dialLabel">In attesa di sintonia</span><i id="needle"></i></div>
     <div id="exploreTools">
       <div class="search">
@@ -165,9 +166,19 @@
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.4.1 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.5 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
+  </div>
+</dialog>
+
+<dialog id="dlgImport" aria-labelledby="dlgImportT">
+  <h2 id="dlgImportT">Importa preferiti</h2>
+  <p id="impSummary"></p>
+  <ul class="steps" id="impList"></ul>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn small" id="impCancel" type="button">Annulla</button>
+    <button class="btn primary small" id="impOk" type="button">Importa</button>
   </div>
 </dialog>
 

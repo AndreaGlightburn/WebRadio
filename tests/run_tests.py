@@ -33,6 +33,14 @@ def start_server():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
+def start_plain_server():
+    # http su localhost: contesto sicuro per il service worker anche senza certificato valido
+    handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=ROOT, **k)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT + 1), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+PLAIN = f'http://localhost:{PORT + 1}/'
+
 # ───────────────────────── dati simulati
 def st(uid, name, **kw):
     s = {'stationuuid': uid, 'name': name, 'url': f'https://stream.test/{uid}.mp3', 'url_resolved': '',
@@ -57,11 +65,15 @@ class Api:
         self.search = lambda q: STATIONS
         self.stream_ok = {'ok1'}   # stream che rispondono con audio
         self.stream_hits = []
+        self.offline = False       # simula l'assenza di rete anche per le risposte simulate
 
     async def route(self, route):
         u = up.urlparse(route.request.url)
-        if u.netloc == f'127.0.0.1:{PORT}':
+        if u.netloc in (f'127.0.0.1:{PORT}', f'localhost:{PORT + 1}'):
+            if self.offline and u.netloc.startswith('localhost'): return await route.abort('internetdisconnected')
             return await route.continue_()
+        if self.offline:
+            return await route.abort('internetdisconnected')
         if u.netloc.endswith('radio-browser.info'):
             q = dict(up.parse_qsl(u.query))
             self.calls.append((u.netloc, u.path, q))
@@ -288,10 +300,10 @@ async def offline_attende_e_riprende(b, api):
     ctx, pg, err = await open_app(b, api)
     await pg.locator('.st-main').first.click()
     await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
-    await ctx.set_offline(True)
+    await ctx.set_offline(True); api.offline = True
     await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('Connessione assente')", timeout=12000)
     await pg.wait_for_timeout(1500)
-    await ctx.set_offline(False)
+    await ctx.set_offline(False); api.offline = False
     await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=10000)
     ok(not err, f'errori JavaScript: {err}')
     await ctx.close()
@@ -313,11 +325,87 @@ async def pausa_e_ripresa_manuale(b, api):
     ok(not err, f'errori JavaScript: {err}')
     await ctx.close()
 
+async def import_file(pg, content, name='prova.json'):
+    path = os.path.join(OUT, name)
+    with open(path, 'w' if isinstance(content, str) else 'wb') as f: f.write(content)
+    await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(200)
+    await pg.set_input_files('#fileImport', path); await pg.wait_for_timeout(500)
+
+@test
+async def import_con_anteprima(b, api):
+    ctx, pg, err = await open_app(b, api, storage={'etere.v1.favs': [STATIONS[0]]})
+    data = {'app': 'etere', 'version': 1, 'stations': [STATIONS[0], STATIONS[1], STATIONS[2], {'name': 'senza id'}, 'testo']}
+    await import_file(pg, json.dumps(data))
+    ok(await pg.locator('#dlgImport[open]').count() == 1, 'anteprima non mostrata')
+    summ = await pg.locator('#impSummary').inner_text()
+    items = ' | '.join(await pg.locator('#impList li').all_inner_texts())
+    ok('aggiunte 2 radio' in summ, f'riepilogo: {summ}')
+    ok('1 già presenti' in items and '2 non valide' in items, f'dettaglio: {items}')
+    favs_before = await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.favs')).length")
+    ok(favs_before == 1, 'i preferiti sono cambiati prima della conferma')
+    await pg.click('#impOk'); await pg.wait_for_timeout(300)
+    n = await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.favs')).length")
+    ok(n == 3, f'preferiti dopo import: {n}')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def import_rifiuta_file_non_validi(b, api):
+    ctx, pg, err = await open_app(b, api)
+    cases = [('x' * (2 * 1024 * 1024 + 10), 'troppo grande'),
+             ('non è json', 'JSON'),
+             (json.dumps({'app': 'etere', 'version': 9, 'stations': []}), 'più recente'),
+             (json.dumps({'app': 'altra', 'stations': []}), 'non è un export'),
+             (json.dumps([{}] * 5001), 'massimo')]
+    for i, (content, expect) in enumerate(cases):
+        await import_file(pg, content, f'bad{i}.json')
+        t = await pg.locator('#toast').inner_text()
+        ok(expect in t, f'caso {i}: avviso «{t}» (atteso «{expect}»)')
+        ok(await pg.locator('#dlgImport[open]').count() == 0, f'caso {i}: anteprima aperta per un file non valido')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def offline_avviso_e_ultimi_risultati(b, api):
+    ctx, pg, err = await open_app(b, api)
+    await ctx.set_offline(True); api.offline = True; await pg.wait_for_timeout(300)
+    ok(not await pg.locator('#netbar').is_hidden(), 'avviso offline non mostrato')
+    # (la riapertura offline vera richiede il service worker, che nei test è disattivato)
+    await pg.fill('#q', 'jazz'); await pg.wait_for_timeout(2500)
+    n = await pg.locator('#list li').count()
+    state = await pg.locator('#state').inner_text()
+    ok(n == 40 and 'ultimi risultati' in state, f'offline: {n} righe, stato «{state}»')
+    await ctx.set_offline(False); api.offline = False; await pg.wait_for_timeout(500)
+    ok(await pg.locator('#netbar').is_hidden(), 'avviso offline rimasto dopo il ritorno della rete')
+    await ctx.close()
+
+@test
+async def service_worker_cache_isolate_e_avvio_offline(b, api):
+    ctx = await b.new_context(service_workers='allow')
+    pg = await ctx.new_page(); err = []
+    pg.on('pageerror', lambda e: err.append(str(e)))
+    await pg.goto(PLAIN + 'tests/fixtures/vuota.html')
+    others = ['intervia-3.1.0', 'concerti-v1', 'paroliere-v5', 'webradio-0.9']
+    await pg.evaluate('(n) => Promise.all(n.map(k => caches.open(k)))', others)
+    await pg.evaluate("navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready)")
+    await pg.wait_for_timeout(1500)
+    keys = await pg.evaluate('caches.keys()')
+    ok(all(k in keys for k in others[:3]), f'cache di altre app cancellate: {keys}')
+    ok('webradio-0.9' not in keys, f'vecchia cache di WebRadio non rimossa: {keys}')
+    # avvio senza rete: la pagina arriva dalla cache del service worker
+    await pg.route('**/*', api.route)
+    await pg.goto(PLAIN + 'index.html'); await pg.wait_for_timeout(800)
+    await ctx.set_offline(True); api.offline = True
+    await pg.reload(); await pg.wait_for_timeout(1500)
+    ok(await pg.locator('#netbar').count() == 1, 'app non caricata offline')
+    ok(not await pg.locator('#netbar').is_hidden(), 'avviso offline non mostrato all\'avvio senza rete')
+    await ctx.close()
+
 # ───────────────────────── esecuzione
 async def main():
     os.makedirs(OUT, exist_ok=True)
     flt = sys.argv[1] if len(sys.argv) > 1 else ''
-    srv = start_server()
+    srv = start_server(); srv2 = start_plain_server()
     results = []
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
@@ -330,7 +418,7 @@ async def main():
             except Exception as e:
                 results.append((fn.__name__, False, f'{type(e).__name__}: {e}', time.time() - t0))
         await browser.close()
-    srv.shutdown()
+    srv.shutdown(); srv2.shutdown()
     w = max(len(n) for n, *_ in results)
     for n, good, msg, dt in results:
         print(f"{'OK  ' if good else 'FAIL'} {n:<{w}}  {dt:5.1f}s  {msg}")
