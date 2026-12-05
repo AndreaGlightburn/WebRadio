@@ -7,7 +7,7 @@ if (last && last.stationuuid) {
 }
 buildCats();
 view = viewFromHash() || 'explore';
-if (!/^#radio-/.test(location.hash)) {
+if (!/^#(radio-|importa=)/.test(location.hash)) {
   try { history.replaceState({ view }, '', location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
 }
 render();
@@ -15,6 +15,7 @@ loadTags();
 loadCountries();
 loadStats();
 openFromLink();
+importFromLink();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* senza cache offline */ });
 }

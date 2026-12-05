@@ -14,9 +14,14 @@ function download(name, mime, text) {
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+/* Backup completo (schema 2): preferiti (anche stream personali), cartelle, memorie, recenti.
+   Le impostazioni dell'app non sono incluse. Un file della 1.5 (schema 1) si importa lo stesso. */
 function exportFavs() {
-  if (!favs.length) return toast('Non ci sono preferiti da esportare.');
-  download('etere-preferiti.json', 'application/json', JSON.stringify({ app: 'etere', version: EXPORT_VERSION, exported: new Date().toISOString(), stations: favs }, null, 2));
+  if (!favs.length && !folders.length && !BANK_KEYS.some(k => banks[k].some(Boolean))) return toast('Non c\'è ancora nulla da salvare.');
+  const day = new Date().toISOString().slice(0, 10);
+  download('etere-backup-' + day + '.json', 'application/json', JSON.stringify({
+    app: 'etere', version: EXPORT_VERSION, exported: new Date().toISOString(),
+    stations: favs, folders, banks, recents }, null, 2));
 }
 function exportM3u() {
   if (!favs.length) return toast('Non ci sono preferiti da esportare.');
@@ -26,7 +31,7 @@ function exportM3u() {
 }
 /* Import (T05): file al massimo 2 MB e 5.000 voci, schema riconosciuto, anteprima prima di unire.
    Formati accettati: { app:"etere", version:1, stations:[…] } (export di Etere) oppure un elenco semplice […]. */
-const IMPORT_MAX_BYTES = 2 * 1024 * 1024, IMPORT_MAX_ITEMS = 5000, EXPORT_VERSION = 1;
+const IMPORT_MAX_BYTES = 2 * 1024 * 1024, IMPORT_MAX_ITEMS = 5000, EXPORT_VERSION = 2;
 let pendingImport = null;
 function parseImport(text) {
   let data;
@@ -40,7 +45,16 @@ function parseImport(text) {
   }
   if (!arr) return { error: 'Nel file non c\'è un elenco di radio.' };
   if (arr.length > IMPORT_MAX_ITEMS) return { error: 'Il file contiene ' + nf.format(arr.length) + ' voci: il massimo è ' + nf.format(IMPORT_MAX_ITEMS) + '.' };
-  return summarizeImport(arr);
+  const res = summarizeImport(arr);
+  // parti del backup completo (schema 2)
+  if (!Array.isArray(data)) {
+    res.folders = (Array.isArray(data.folders) ? data.folders : []).slice(0, 200)
+      .filter(f => f && typeof f === 'object' && f.name)
+      .map(f => ({ name: str(f.name, 60), ids: (Array.isArray(f.ids) ? f.ids : []).slice(0, IMPORT_MAX_ITEMS).map(x => str(x, 64)) }));
+    res.banks = data.banks && typeof data.banks === 'object' ? normBanks(data.banks) : null;
+    res.recents = (Array.isArray(data.recents) ? data.recents : []).slice(0, 30).filter(r => r && typeof r === 'object').map(slim).filter(r => r.stationuuid);
+  }
+  return res;
 }
 function summarizeImport(arr) {
   const fresh = [], seenIds = new Set();
@@ -68,25 +82,47 @@ async function importFavs(file) {
     } else res = parseImport(text);
   } catch (e) { res = { error: 'Impossibile leggere il file.' }; }
   if (res.error) return toast(res.error);
-  pendingImport = res.fresh;
-  $('#impSummary').textContent = res.fresh.length
-    ? 'Nel file ci sono ' + nf.format(res.total) + ' voci. Verranno aggiunte ' + nf.format(res.fresh.length) + ' radio ai preferiti.'
-    : 'Nel file ci sono ' + nf.format(res.total) + ' voci, ma nessuna radio nuova da aggiungere.';
+  showImportPreview(res, 'Nel file');
+}
+/* anteprima comune a file, playlist e link condivisi: nulla cambia prima di «Importa» */
+function showImportPreview(res, where) {
+  pendingImport = res;
+  const nFolders = (res.folders || []).length;
+  const nBank = res.banks ? BANK_KEYS.reduce((n, k) => n + res.banks[k].filter((s, i) => s && !banks[k][i]).length, 0) : 0;
+  const nothing = !res.fresh.length && !nFolders && !nBank;
+  $('#impSummary').textContent = nothing
+    ? where + ' ci sono ' + nf.format(res.total) + ' voci, ma niente di nuovo da aggiungere.'
+    : where + ' ci sono ' + nf.format(res.total) + ' voci. Verranno aggiunte ' + nf.format(res.fresh.length) + ' radio ai preferiti.';
   const list = $('#impList');
   list.replaceChildren(...res.fresh.slice(0, 8).map(s => el('li', null, s.name)));
   if (res.fresh.length > 8) list.append(el('li', null, '… e altre ' + nf.format(res.fresh.length - 8)));
   if (res.dup) list.append(el('li', null, nf.format(res.dup) + ' già presenti: saltate'));
   if (res.bad) list.append(el('li', null, nf.format(res.bad) + ' non valide: scartate'));
-  $('#impOk').hidden = !res.fresh.length;
+  if (nFolders) list.append(el('li', null, nf.format(nFolders) + ' cartelle: unite a quelle con lo stesso nome'));
+  if (nBank) list.append(el('li', null, nf.format(nBank) + ' memorie: solo nei posti ora vuoti'));
+  $('#impOk').hidden = nothing;
   openDialog($('#dlgImport'));
 }
 function confirmImport() {
-  if (!pendingImport || !pendingImport.length) return closeDialog($('#dlgImport'));
-  favs.push(...pendingImport);
-  store.set('favs', favs);
-  toast('Importate ' + nf.format(pendingImport.length) + ' radio.');
+  const res = pendingImport;
   pendingImport = null;
   closeDialog($('#dlgImport'));
+  if (!res) return;
+  favs.push(...res.fresh);
+  store.set('favs', favs);
+  for (const f of res.folders || []) {
+    const ex = folders.find(x => x.name.toLowerCase() === f.name.toLowerCase());
+    if (ex) { for (const id of f.ids) if (!ex.ids.includes(id)) ex.ids.push(id); }
+    else folders.push({ id: 'f' + Date.now().toString(36) + folders.length, name: f.name, ids: f.ids.slice() });
+  }
+  if (res.folders) saveFolders();
+  if (res.banks) { for (const k of BANK_KEYS) banks[k] = banks[k].map((s, i) => s || res.banks[k][i]); saveBanks(); }
+  if (res.recents && res.recents.length) {
+    const ids = new Set(recents.map(r => r.stationuuid));
+    recents = recents.concat(res.recents.filter(r => !ids.has(r.stationuuid))).slice(0, 30);
+    store.set('recents', recents);
+  }
+  toast('Importate ' + nf.format(res.fresh.length) + ' radio.');
   render();
 }
 

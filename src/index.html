@@ -89,7 +89,8 @@
   <div class="view-head">
     <h2 id="viewTitle">Esplora</h2>
     <span id="favTools" hidden>
-      <button class="btn small" id="btnExport">Esporta</button>
+      <button class="btn small" id="btnExport">Backup</button>
+      <button class="btn small" id="btnShareList">Condividi</button>
       <button class="btn small" id="btnImport">Importa</button>
       <button class="btn small" id="btnAddStream">+ Stream</button>
       <input type="file" id="fileImport" accept="application/json,.json,.m3u,.m3u8,.pls,audio/x-mpegurl,audio/x-scpls" hidden>
@@ -227,6 +228,21 @@
       <button class="btn small" id="cuCancel" type="button">Annulla</button>
       <button class="btn primary small" id="cuSave" type="button">Salva</button>
     </span>
+  </div>
+</dialog>
+
+<dialog id="dlgShare" aria-labelledby="dlgShareT">
+  <h2 id="dlgShareT">Porta i preferiti su un altro dispositivo</h2>
+  <p id="shInfo"></p>
+  <div id="shQr" class="qr"></div>
+  <p id="shLink" class="sh-link"></p>
+  <div class="row">
+    <button class="btn small" id="shCopy" type="button">Copia link</button>
+    <button class="btn small" id="shSend" type="button">Condividi</button>
+  </div>
+  <p class="note">Il link contiene solo gli identificativi delle radio dell'archivio. Gli stream personali, le cartelle e le memorie viaggiano solo con il Backup.</p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn primary small" id="shClose" type="button">Chiudi</button>
   </div>
 </dialog>
 
