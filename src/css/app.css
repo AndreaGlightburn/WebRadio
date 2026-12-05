@@ -320,3 +320,23 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
   border-radius:12px;background:var(--panel);color:var(--ink);text-align:left}
 .home-resume b{display:block}
 .home-resume small{color:var(--dim)}
+/* ── mappa: strumenti ─────────────────────── */
+.map-tools{margin-top:12px}
+.map-tools .search{margin:0}
+.map-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.map-row select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px}
+#globe:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+/* ── schermi larghi: tablet e desktop ─────── */
+@media (min-width:900px){
+  .wrap{max-width:1180px}
+  main.wrap{display:grid;grid-template-columns:minmax(0,1fr);column-gap:24px}
+  body[data-view="map"] main.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+  body[data-view="map"] #mapView{grid-column:1;grid-row:1 / span 20;position:sticky;top:calc(var(--head-h,120px) + 8px)}
+  body[data-view="map"] main.wrap > :not(#mapView){grid-column:2}
+  body[data-view="special"] main.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  body[data-view="special"] #specialView{grid-column:1 / span 2}
+  body[data-view="special"] #extLinks{grid-column:2;grid-row:2 / span 20}
+  body[data-view="special"] main.wrap > .view-head,body[data-view="special"] main.wrap > #list,body[data-view="special"] main.wrap > .state{grid-column:1}
+  .home-grid{grid-template-columns:repeat(6,1fr)}
+  #homeView .list,#podView .list,body[data-view="favs"] #list,body[data-view="recent"] #list,body[data-view="explore"] #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+}

@@ -12,7 +12,7 @@ async function loadCountries() {
     }
     const all = [...byCode.values()].filter(c => c.n > 0).sort((a, b) => a.name.localeCompare(b.name, 'it'));
     const sel = $('#country');
-    const opt = c => { const o = el('option', null, (flag(c.cc) + ' ' + c.name + ' (' + nf.format(c.n) + ')').trim()); o.value = c.cc; return o; };
+    const opt = c => { const o = el('option', null, (flag(c.cc) + ' ' + c.name + ' (' + nf.format(c.n) + ')').trim()); o.value = c.cc; o.dataset.name = c.name; o.dataset.en = c.en; return o; };
     const home = ((navigator.language || '').split('-')[1] || 'IT').toUpperCase();
     const mine = byCode.get(home);
     const frag = document.createDocumentFragment();

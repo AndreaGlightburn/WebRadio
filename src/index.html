@@ -66,6 +66,21 @@
 <main class="wrap">
   <section id="homeView" hidden></section>
   <section id="mapView" hidden>
+    <div class="map-tools">
+      <form id="mapFindForm" class="search" role="search">
+        <label class="field"><span class="sr">Vai a un paese</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="mapFind" type="search" list="mapCountries" placeholder="Vai a un paese…" autocomplete="off" enterkeyhint="go">
+        </label>
+        <datalist id="mapCountries"></datalist>
+      </form>
+      <div class="map-row">
+        <label class="sr" for="mapGenre">Genere sulla mappa</label>
+        <select id="mapGenre"><option value="">Tutti i generi</option></select>
+        <button class="btn small" id="mapNear2" type="button" hidden>📍 Vicino a me</button>
+        <button class="btn small" id="mapList" type="button" aria-pressed="false">☰ Solo elenco</button>
+      </div>
+    </div>
     <div class="globe-box">
       <canvas id="globe" aria-label="Mappamondo: trascina per ruotare, tocca un punto per cercare le radio vicine"></canvas>
       <div class="globe-ctl">

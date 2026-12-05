@@ -89,6 +89,7 @@ function render() {
   $('#favTop').hidden = view !== 'favs';
   $('#podView').hidden = view !== 'podcast';
   $('#homeView').hidden = view !== 'home';
+  document.body.dataset.view = view;
   $('#viewTitle').parentElement.hidden = view === 'podcast' || view === 'home';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
   document.querySelectorAll('.tab').forEach(t => {

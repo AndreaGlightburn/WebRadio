@@ -710,6 +710,44 @@ async def sala_radio_fonti_per_categoria(b, api):
     await ctx.close()
 
 @test
+async def mappa_tastiera_paese_genere_elenco(b, api):
+    near = [st(f'g{i}', f'Radio Vicina {i}', geo_lat=45.4 + i * 0.01, geo_long=9.1 + i * 0.01, tags='jazz' if i % 2 else 'pop') for i in range(6)]
+    api.search = lambda q: near if q.get('geo_lat') else STATIONS
+    ctx, pg, err = await open_app(b, api, hash='mappa')
+    # cerca paese
+    await pg.fill('#mapFind', 'Italia'); await pg.press('#mapFind', 'Enter'); await pg.wait_for_timeout(1300)
+    ok(any(c[2].get('geo_lat') for c in api.calls), 'cerca paese non avvia la ricerca sulla mappa')
+    ok('Italia' in await pg.locator('#mapInfo').inner_text(), 'paese non indicato')
+    ok(await pg.locator('#list .st').count() == 6, 'radio della zona non elencate')
+    # raggruppamento: a zoom basso le 6 radio vicine sono un unico gruppo
+    n = await pg.evaluate("etereMap.state(1).clusters")
+    ok(n == 1, f'gruppi attesi 1, trovati {n}')
+    # filtro genere
+    await pg.select_option('#mapGenre', 'jazz'); await pg.wait_for_timeout(200)
+    ok(await pg.locator('#list .st').count() == 3, 'filtro genere sulla mappa non applicato')
+    # tastiera
+    before = await pg.evaluate('etereMap.state().rot')
+    await pg.focus('#globe'); await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(100)
+    ok((await pg.evaluate('etereMap.state().rot'))[0] != before[0], 'freccia non ruota il globo')
+    calls = len(api.calls); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
+    ok(len(api.calls) > calls, 'Invio non cerca al centro')
+    # solo elenco
+    await pg.click('#mapList'); await pg.wait_for_timeout(100)
+    ok(await pg.locator('.globe-box').is_hidden(), 'globo non nascosto in modalità elenco')
+    ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.prefs')).mapList") is True, 'modalità elenco non ricordata')
+    ok(not await pg.locator('#mapNear2').is_hidden(), 'manca «Vicino a me» in modalità elenco')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def layout_largo_mappa_affiancata(b, api):
+    ctx, pg, err = await open_app(b, api, width=1280, height=800, hash='mappa')
+    g = await pg.locator('.globe-box').bounding_box(); l = await pg.locator('.view-head').bounding_box()
+    ok(l['x'] > g['x'] + g['width'] - 5, f'mappa ed elenco non affiancati: {g} {l}')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
 async def podcast_ricerca_puntata_e_player(b, api):
     ctx, pg, err = await open_app(b, api)
     await pg.click('.tab[data-view="podcast"]')

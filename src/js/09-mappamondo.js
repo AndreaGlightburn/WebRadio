@@ -5,7 +5,7 @@ const countryCounts = new Map();
 let maxCount = 0;
 let countryFeats = [], borderMesh = null, grat = null, proj = null, mapReady = false, drawQueued = false;
 let rot = [-12, -40], zoom = 1, cw = 0, ch = 0, dpr = 1, cssC = {};
-let mapPoints = [], pick = null, pickCountry = null, focus = null, mapLoading = false, mapError = false, mapReq = 0, tween = 0, mapCtl = null;
+let mapRaw = [], mapGenre = '', clusters = [], mapPoints = [], pick = null, pickCountry = null, focus = null, mapLoading = false, mapError = false, mapReq = 0, tween = 0, mapCtl = null;
 const canvas = $('#globe');
 const ctx = canvas.getContext('2d');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -76,11 +76,14 @@ function drawMap() {
   ctx.beginPath(); path(sphere); ctx.strokeStyle = cssC.faint; ctx.lineWidth = 1; ctx.stroke();
 
   const r = zoom > 5 ? 5 : zoom > 2 ? 4 : 3.2;
-  ctx.fillStyle = cssC.amber; ctx.strokeStyle = cssC.bg; ctx.lineWidth = 1.2;
-  for (const s of mapPoints) {
-    if (!isVisible(s.geo_long, s.geo_lat)) continue;
-    const p = proj([s.geo_long, s.geo_lat]);
-    ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  clusters = clusterPoints();
+  ctx.lineWidth = 1.2; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 11px system-ui,sans-serif';
+  for (const c of clusters) {
+    ctx.fillStyle = cssC.amber; ctx.strokeStyle = cssC.bg;
+    if (c.items.length === 1) { ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); continue; }
+    const cr = Math.min(18, 8 + Math.sqrt(c.items.length) * 1.6);
+    ctx.beginPath(); ctx.arc(c.x, c.y, cr, 0, Math.PI * 2); ctx.globalAlpha = .9; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    ctx.fillStyle = cssC.bg; ctx.fillText(c.items.length > 99 ? '99+' : String(c.items.length), c.x, c.y + .5);
   }
   if (current && hasGeo(current) && isVisible(current.geo_long, current.geo_lat)) {
     const p = proj([current.geo_long, current.geo_lat]);
@@ -128,7 +131,7 @@ async function searchNear(lon, lat, km) {
   const my = ++mapReq;
   if (mapCtl) mapCtl.abort();
   mapCtl = new AbortController();
-  mapLoading = true; mapError = false; mapPoints = [];
+  mapLoading = true; mapError = false; mapPoints = []; mapRaw = [];
   mapInfoText([el('b', null, place), ' · ricerca entro ' + nf.format(km) + ' km…']);
   render();
   const p = { geo_lat: lat.toFixed(4), geo_long: lon.toFixed(4), geo_distance: Math.round(km * 1000),
@@ -137,8 +140,9 @@ async function searchNear(lon, lat, km) {
   try {
     const data = await api('stations/search', p, { signal: mapCtl.signal, ttl: 300000 });
     if (my !== mapReq) return;
-    mapPoints = cleanList(data).filter(hasGeo);
-    const n = mapPoints.length;
+    mapRaw = cleanList(data).filter(hasGeo);
+    applyMapGenre();
+    const n = mapRaw.length;
     mapInfoText([el('b', null, place), ' · ' + (n ? nf.format(n) + (n === 200 ? '+' : '') + ' radio' : 'nessuna radio') + ' entro ' + nf.format(km) + ' km']);
   } catch (e) {
     if (my !== mapReq) return;
@@ -149,16 +153,43 @@ async function searchNear(lon, lat, km) {
   if (view === 'map') { render(); queueDraw(); }
 }
 
-function mapTap(x, y) {
-  setProj();
-  let best = null, bd = 16 * 16;
+/* punti vicini sullo schermo (entro 22 px) diventano un gruppo con il numero di radio */
+function clusterPoints() {
+  const out = [], cell = 22;
+  const grid = new Map();
   for (const s of mapPoints) {
     if (!isVisible(s.geo_long, s.geo_lat)) continue;
     const p = proj([s.geo_long, s.geo_lat]);
-    const d = (p[0] - x) ** 2 + (p[1] - y) ** 2;
-    if (d < bd) { bd = d; best = s; }
+    const key = Math.round(p[0] / cell) + ':' + Math.round(p[1] / cell);
+    let c = grid.get(key);
+    if (!c) { c = { x: p[0], y: p[1], items: [] }; grid.set(key, c); out.push(c); }
+    c.items.push(s);
   }
-  if (best) return play(best, mapPoints);
+  for (const c of out) if (c.items.length > 1) {
+    c.x = c.items.reduce((a, s) => a + proj([s.geo_long, s.geo_lat])[0], 0) / c.items.length;
+    c.y = c.items.reduce((a, s) => a + proj([s.geo_long, s.geo_lat])[1], 0) / c.items.length;
+  }
+  return out;
+}
+function applyMapGenre() {
+  const g = mapGenre;
+  mapPoints = g ? mapRaw.filter(s => s.tags.toLowerCase().split(',').some(t => t.trim() === g || t.trim().includes(g))) : mapRaw.slice();
+}
+function mapTap(x, y) {
+  setProj();
+  clusters = clusterPoints();
+  let best = null, bd = 18 * 18;
+  for (const c of clusters) {
+    const d = (c.x - x) ** 2 + (c.y - y) ** 2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  if (best && best.items.length === 1) return play(best.items[0], mapPoints);
+  if (best) {
+    // gruppo: si avvicina; se già molto vicino, l'elenco sotto mostra prima queste radio
+    const lon = best.items.reduce((a, s) => a + s.geo_long, 0) / best.items.length, lat = best.items.reduce((a, s) => a + s.geo_lat, 0) / best.items.length;
+    if (zoom < 15) return flyTo(lon, lat, clamp(zoom * 2.2, .8, 16));
+    mapPoints = best.items.concat(mapPoints.filter(s => !best.items.includes(s))); render(); return;
+  }
   if (Math.hypot(x - cw / 2, y - ch / 2) > radiusPx()) return;
   const ll = proj.invert([x, y]);
   if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) return;
@@ -264,4 +295,5 @@ $('#mapCountry').addEventListener('click', e => {
 if (window.matchMedia) {
   try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { readColors(); queueDraw(); }); } catch (e) { /* vecchi browser */ }
 }
+
 
