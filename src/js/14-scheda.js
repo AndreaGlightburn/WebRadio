@@ -8,7 +8,7 @@ function openStation(st, source) {
   $('#stName').textContent = st.name;
   const place = [st.state, countryName(st.countrycode, st.country)].filter(Boolean).join(', ');
   $('#stPlace').textContent = (flag(st.countrycode) + ' ' + (place || 'Origine sconosciuta')).trim();
-  const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps' : '',
+  const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps (≈ ' + mbHour(st.bitrate) + ' MB/ora)' : '',
     st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : '',
     st.dups ? (st.dups + 1) + ' copie nell\'archivio, unite: ' + (st.alts.length ? st.alts.length + ' flussi di riserva' : 'stesso flusso') : ''].filter(Boolean);
   $('#stTech').textContent = tech.join(' · ') || 'Formato non indicato';

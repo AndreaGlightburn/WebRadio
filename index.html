@@ -48,6 +48,7 @@
 }
 :root[data-theme="night"] .logo img{filter:grayscale(1) sepia(1) saturate(5) hue-rotate(-45deg) brightness(.55)}
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--sans);
   min-height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
@@ -436,6 +437,22 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
 .tech.ext .ext-tag{display:inline}
 .tech .ext-br{display:none}
 .tech.ext .ext-br{display:inline}
+/* ── statistiche e scoperta ─────────────── */
+#statsBox{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.stats-head b{font-size:20px;color:var(--amber)}
+.stats-head span{color:var(--dim);font-size:14px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px;margin-top:8px}
+.stats-grid h3{margin:8px 0 4px;font-size:13px;color:var(--dim);font-weight:600}
+.stats-grid ol{margin:0;padding-left:20px;font-size:14px}
+.stats-grid li{margin:2px 0}
+.stats-grid li span{display:inline-block;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.stats-grid li i{font-style:normal;color:var(--dim);margin-left:6px;font-size:13px}
+.stats-pass{font-size:22px;line-height:1.4;margin:4px 0 10px;word-break:break-all}
+.dx-result{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding:10px;border:1px solid var(--amber);border-radius:12px}
+.dx-info{flex:1;min-width:0}
+.dx-info b{display:block}
+.dx-info span{font-size:13px;color:var(--dim)}
+.dx-result .row{flex-basis:100%;margin:0}
 </style>
 </head>
 <body>
@@ -542,6 +559,7 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
     <button class="btn small" id="btnClearRecent" hidden>Svuota</button>
   </div>
   <section id="favTop" hidden></section>
+  <section id="statsBox" hidden></section>
   <ul class="list" id="list"></ul>
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
@@ -628,6 +646,25 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
   </div>
 </dialog>
 
+<dialog id="dlgDx" aria-labelledby="dxT">
+  <h2 id="dxT">🎲 Scoperta DX</h2>
+  <p class="note">Una radio a caso nell'ambito che scegli. Per mondo e continente si estrae prima il paese, così escono anche quelli con poche radio. Le radio già uscite non vengono riproposte.</p>
+  <div class="seg" id="dxScope" role="radiogroup" aria-label="Ambito">
+    <label><input type="radio" name="dxs" value="world"> Mondo</label>
+    <label><input type="radio" name="dxs" value="continent"> Continente</label>
+    <label><input type="radio" name="dxs" value="country"> Paese</label>
+    <label><input type="radio" name="dxs" value="lang"> Lingua</label>
+    <label><input type="radio" name="dxs" value="genre"> Genere</label>
+  </div>
+  <div class="fld" id="dxValueFld"><label for="dxValue" id="dxValueLbl">Continente</label><select id="dxValue"></select></div>
+  <label class="check" id="dxExcludeRow"><input type="checkbox" id="dxExclude"><span>Escludi i paesi che ho già ascoltato</span></label>
+  <div class="dx-result" id="dxResult" hidden aria-live="polite"></div>
+  <div class="row" style="justify-content:space-between;margin-top:12px">
+    <button class="btn small" id="dxClose" type="button">Chiudi</button>
+    <button class="btn primary" id="dxGo" type="button">🎲 Sintonizza</button>
+  </div>
+</dialog>
+
 <dialog id="dlgInfo" aria-labelledby="dlgInfoT">
   <h2 id="dlgInfoT">Etere</h2>
   <p>Ascolta le webradio di tutto il mondo. L'elenco arriva da <a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a>, un archivio libero e gratuito mantenuto dalla comunità: se una radio manca, puoi aggiungerla lì e comparirà anche qui.</p>
@@ -644,6 +681,19 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
     <input type="checkbox" id="optHttps">
     <span>Mostra solo le radio con flusso sicuro (HTTPS). Consigliato quando l'app è pubblicata su un sito HTTPS: le altre verrebbero bloccate dal browser.</span>
   </label>
+  <div class="fld">
+    <label for="optKbps">Consumo dati: bitrate massimo nelle ricerche</label>
+    <select id="optKbps">
+      <option value="0">Nessun limite</option>
+      <option value="64">Fino a 64 kbps (≈ 29 MB/ora)</option>
+      <option value="96">Fino a 96 kbps (≈ 43 MB/ora)</option>
+      <option value="128">Fino a 128 kbps (≈ 58 MB/ora)</option>
+    </select>
+  </div>
+  <label class="check">
+    <input type="checkbox" id="optKbpsMobile">
+    <span>Applica il limite solo su rete mobile (se il browser sa riconoscerla; altrimenti vale sempre). Le radio con bitrate non indicato restano visibili. Le stime escludono l'overhead di rete; un bitrate più alto non vuol dire per forza audio migliore.</span>
+  </label>
   <h3>Tema</h3>
   <div class="seg" role="radiogroup" aria-label="Tema" id="themeSeg">
     <label><input type="radio" name="theme" value="auto"> Automatico</label>
@@ -656,7 +706,7 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.7.1 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.8 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>
@@ -878,6 +928,8 @@ function safeUrl(u) {
   return /^https?:\/\//i.test(u) ? u : '';
 }
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+/* consumo indicativo: kbps × 0,45 = MB (decimali) all'ora, senza l'overhead della rete; bitrate ignoto → nessuna stima */
+const mbHour = kbps => kbps > 0 ? (kbps * 0.45 < 10 ? (kbps * 0.45).toFixed(1).replace('.', ',') : String(Math.round(kbps * 0.45))) : '';
 const str = (v, max) => String(v == null ? '' : v).slice(0, max || 300);
 
 /* tiene solo i campi che servono: i dati arrivano da un archivio pubblico */
@@ -1156,10 +1208,10 @@ function rowNode(st, source) {
   // colonna tecnica: tocco → scheda della stazione
   const tech = el('button', 'tech st-info');
   tech.type = 'button';
-  tech.setAttribute('aria-label', 'Dettagli di ' + st.name + (httpOnly(st) || failsHere(st) ? ' (qui non parte: serve VLC o il sito)' : ''));
+  tech.setAttribute('aria-label', 'Dettagli di ' + st.name + (failsHere(st) ? ' (qui non è partita: serve VLC o il sito)' : ''));
   if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
   tech.append(el('span', 'ext-tag', '↗ VLC'), el('br', 'ext-br'));
-  if (failsHere(st) || httpOnly(st)) tech.classList.add('ext');
+  if (failsHere(st)) tech.classList.add('ext');
   tech.append(el('span', null, st.custom ? 'MIO' : st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
   if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
   tech.append(el('span', 'more', 'ⓘ'));
@@ -1214,6 +1266,8 @@ function render() {
   document.body.dataset.view = view;
   $('#viewTitle').parentElement.hidden = view === 'podcast' || view === 'home';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
+  $('#statsBox').hidden = view !== 'recent';
+  if (view === 'recent') renderStats();
   document.querySelectorAll('.tab').forEach(t => {
     if (t.dataset.view === (view === 'recent' ? 'home' : view)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
@@ -1271,7 +1325,17 @@ function searchParams(off) {
   if (prefs.lang && !widened) p.language = prefs.lang;   // il campo può elencare più lingue: corrispondenza parziale
   if (prefs.region && prefs.cc && !widened) { p.state = prefs.region; p.stateExact = 'true'; }
   if (prefs.httpsOnly) p.is_https = 'true';
+  const max = kbpsLimit(); if (max) p.bitrateMax = max;
   return p;
+}
+/* tetto di bitrate scelto in ⓘ; «solo su rete mobile» usa navigator.connection.type dove esiste */
+function kbpsLimit() {
+  const max = Number(prefs.maxKbps) || 0;
+  if (!max) return 0;
+  if (!prefs.kbpsMobile) return max;
+  const c = navigator.connection;
+  if (!c || !c.type) return max;          // tipo di rete non disponibile: si applica sempre
+  return c.type === 'cellular' ? max : 0;
 }
 
 let searchCtl = null, dupGroups = new Map();
@@ -2066,6 +2130,7 @@ async function searchNear(lon, lat, km) {
   const p = { geo_lat: lat.toFixed(4), geo_long: lon.toFixed(4), geo_distance: Math.round(km * 1000),
     has_geo_info: 'true', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 200 };
   if (prefs.httpsOnly) p.is_https = 'true';
+  if (kbpsLimit()) p.bitrateMax = kbpsLimit();
   try {
     const data = await api('stations/search', p, { signal: mapCtl.signal, ttl: 300000 });
     if (my !== mapReq) return;
@@ -2338,6 +2403,7 @@ async function openCat(c, force) {
   render();
   const base = { hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 120 };
   if (prefs.httpsOnly) base.is_https = 'true';
+  if (kbpsLimit()) base.bitrateMax = kbpsLimit();
   if (spCc) base.countrycode = spCc;
   const jobs = c.tags.map(tag => () => api('stations/search', Object.assign({ tag, tagExact: 'true' }, base), { ttl: 6e5 }))
     .concat((c.names || []).map(name => () => api('stations/search', Object.assign({ name }, base), { ttl: 6e5 })));
@@ -2454,6 +2520,10 @@ $('#vol').addEventListener('input', e => { audio.volume = Number(e.target.value)
 
 $('#btnInfo').addEventListener('click', () => openDialog($('#dlgInfo')));
 $('#dlgInfoClose').addEventListener('click', () => closeDialog($('#dlgInfo')));
+$('#optKbps').value = String(Number(prefs.maxKbps) || 0);
+$('#optKbpsMobile').checked = !!prefs.kbpsMobile;
+$('#optKbps').addEventListener('change', e => { prefs.maxKbps = Number(e.target.value) || 0; savePrefs(); specialCache.clear(); suggestedFor = null; loadPage(true); });
+$('#optKbpsMobile').addEventListener('change', e => { prefs.kbpsMobile = e.target.checked; savePrefs(); specialCache.clear(); suggestedFor = null; loadPage(true); });
 $('#optHttps').checked = !!prefs.httpsOnly;
 $('#optHttps').addEventListener('change', e => { prefs.httpsOnly = e.target.checked; savePrefs(); loadPage(true); });
 
@@ -2554,7 +2624,7 @@ function openStation(st, source) {
   $('#stName').textContent = st.name;
   const place = [st.state, countryName(st.countrycode, st.country)].filter(Boolean).join(', ');
   $('#stPlace').textContent = (flag(st.countrycode) + ' ' + (place || 'Origine sconosciuta')).trim();
-  const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps' : '',
+  const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps (≈ ' + mbHour(st.bitrate) + ' MB/ora)' : '',
     st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : '',
     st.dups ? (st.dups + 1) + ' copie nell\'archivio, unite: ' + (st.alts.length ? st.alts.length + ' flussi di riserva' : 'stesso flusso') : ''].filter(Boolean);
   $('#stTech').textContent = tech.join(' · ') || 'Formato non indicato';
@@ -2995,7 +3065,7 @@ function buildFull() {
     art.replaceChildren(logoNode(current));
     $('#fpTitle').textContent = current.name;
     const place = [current.state, countryName(current.countrycode, current.country)].filter(Boolean).join(', ');
-    $('#fpSub').textContent = (flag(current.countrycode) + ' ' + place).trim();
+    $('#fpSub').textContent = (flag(current.countrycode) + ' ' + place).trim() + (current.bitrate ? ' · ' + current.bitrate + ' kbps ≈ ' + mbHour(current.bitrate) + ' MB/ora' : '');
     $('#fpSeekBox').hidden = true;
     $('#fpBackLbl').textContent = '⏮'; $('#fpBack').setAttribute('aria-label', 'Radio precedente');
     $('#fpFwdLbl').textContent = '⏭'; $('#fpFwd').setAttribute('aria-label', 'Radio successiva');
@@ -3354,7 +3424,7 @@ $('#stPods').addEventListener('click', () => { const st = sheetSt; closeDialog($
 let suggested = [], suggestedFor = null;
 const SHORTCUTS = [
   ['📻', 'Radio', () => go('explore')], ['🌍', 'Mondo', () => go('map')], ['📡', 'Sala radio', () => go('special')],
-  ['♥', 'Preferiti', () => go('favs')], ['🕘', 'Cronologia', () => go('recent')], ['🎲', 'Scoperta', () => discover()]
+  ['♥', 'Preferiti', () => go('favs')], ['🕘', 'Cronologia', () => go('recent')], ['🎲', 'Scoperta', () => openDx()]
 ];
 function homeCountry() {
   if (prefs.cc) return prefs.cc;
@@ -3368,6 +3438,7 @@ async function loadSuggested() {
   try {
     const p = { countrycode: cc, hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 16 };
     if (prefs.httpsOnly) p.is_https = 'true';
+    if (kbpsLimit()) p.bitrateMax = kbpsLimit();
     const data = await api('stations/search', p, { persist: 6 * 36e5 });
     suggested = cleanList(Array.isArray(data) ? data : []).filter(s => !isFav(s.stationuuid)).slice(0, 8);
   } catch (e) { suggested = []; suggestedFor = null; }
@@ -3589,6 +3660,155 @@ $('#dlgDesk').addEventListener('keydown', e => {
   else if (e.key === 'MediaTrackNext') { step(1); e.preventDefault(); }
   else if (e.key === 'MediaTrackPrevious') { step(-1); e.preventDefault(); }
 });
+/* ════════ statistiche locali di ascolto (P3-03) ════════ */
+/* Solo su questo dispositivo, nessun invio: tempo per radio e per paese, contato a passi di 15 s
+   mentre la diretta suona davvero. Visibili in Cronologia, cancellabili. */
+const STAT_STEP = 15;
+let stats = store.obj('stats');
+if (!stats.st || typeof stats.st !== 'object') stats = { since: Date.now(), st: {}, cc: {} };
+if (!stats.cc || typeof stats.cc !== 'object') stats.cc = {};
+setInterval(() => {
+  if (mode !== 'live' || !current) return;
+  if (!$('#player').classList.contains('playing') || audio.paused) return;
+  const id = current.stationuuid;
+  const s = stats.st[id] || (stats.st[id] = { n: '', cc: '', s: 0 });
+  s.n = str(current.name, 120); s.cc = current.countrycode || ''; s.s += STAT_STEP; s.last = Date.now();
+  if (s.cc) stats.cc[s.cc] = (stats.cc[s.cc] || 0) + STAT_STEP;
+  const ids = Object.keys(stats.st);
+  if (ids.length > 500) ids.sort((a, b) => stats.st[a].s - stats.st[b].s).slice(0, ids.length - 500).forEach(k => delete stats.st[k]);
+  store.set('stats', stats);
+  if (view === 'recent' && !document.hidden) renderStats();
+}, STAT_STEP * 1000);
+function fmtDur(sec) {
+  const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
+  return h ? h + ' h ' + (m ? m + ' min' : '') : Math.max(1, m) + ' min';
+}
+function heardCountries() {
+  return new Set([...Object.keys(stats.cc), ...recents.map(r => r.countrycode).filter(Boolean)]);
+}
+function renderStats() {
+  const box = $('#statsBox');
+  const st = Object.entries(stats.st).filter(([, s]) => s.s >= 60).sort((a, b) => b[1].s - a[1].s);
+  const total = Object.values(stats.st).reduce((a, s) => a + s.s, 0);
+  if (!total) { box.replaceChildren(el('p', 'note', 'Le statistiche di ascolto compariranno qui. Restano solo su questo dispositivo.')); return; }
+  const ccs = Object.entries(stats.cc).sort((a, b) => b[1] - a[1]);
+  const head = el('div', 'stats-head');
+  head.append(el('b', null, fmtDur(total)), el('span', null, ' di ascolto · ' + ccs.length + (ccs.length === 1 ? ' paese' : ' paesi') + ' · dal ' + new Date(stats.since || Date.now()).toLocaleDateString('it-IT')));
+  const grid = el('div', 'stats-grid');
+  const col = (title, rows) => { const c = el('div'); c.append(el('h3', null, title)); const ol = el('ol'); ol.append(...rows); c.append(ol); return c; };
+  grid.append(
+    col('Radio più ascoltate', st.slice(0, 5).map(([, s]) => { const li = el('li'); li.append(el('span', null, (flag(s.cc) + ' ' + s.n).trim()), el('i', null, fmtDur(s.s))); return li; })),
+    col('Paesi', ccs.slice(0, 5).map(([cc, sec]) => { const li = el('li'); li.append(el('span', null, (flag(cc) + ' ' + countryName(cc)).trim()), el('i', null, fmtDur(sec))); return li; })));
+  const pass = el('p', 'stats-pass');
+  pass.title = 'Paesi ascoltati';
+  pass.textContent = ccs.map(([cc]) => flag(cc) || cc).join(' ');
+  const clear = el('button', 'btn small', 'Cancella statistiche'); clear.type = 'button';
+  clear.onclick = async () => {
+    const ok = await ask('Cancellare le statistiche di ascolto?', { msg: 'Tempi e paesi ascoltati vengono azzerati. Preferiti e cronologia restano.', input: false, ok: 'Cancella' });
+    if (!ok) return;
+    stats = { since: Date.now(), st: {}, cc: {} }; store.set('stats', stats); renderStats();
+  };
+  box.replaceChildren(head, grid, el('p', 'pod-sec', 'Passaporto · paesi ascoltati'), pass, clear);
+}
+/* ════════ Scoperta DX (P3-01) ════════ */
+/* Una radio a caso dentro l'ambito scelto (mondo, continente, paese, lingua, genere).
+   Per mondo e continente si estrae prima il paese, così escono anche i paesi con poche radio (spirito DX).
+   Non ripropone le radio già uscite (ultime 300) né le ascoltate di recente; può escludere i paesi già ascoltati. */
+const CONTINENTS = {
+  EU: ['Europa', 'AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SJ SK SM UA VA XK'],
+  AS: ['Asia', 'AE AF AM AZ BD BH BN BT CN GE HK ID IL IN IQ IR JO JP KG KH KP KR KW KZ LA LB LK MM MN MO MV MY NP OM PH PK PS QA SA SG SY TH TJ TL TM TR TW UZ VN YE'],
+  AF: ['Africa', 'AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML MR MU MW MZ NA NE NG RE RW SC SD SH SL SN SO SS ST SZ TD TG TN TZ UG YT ZA ZM ZW'],
+  NA: ['Nord e Centro America', 'AG AI AW BB BL BM BQ BS BZ CA CR CU CW DM DO GD GL GP GT HN HT JM KN KY LC MF MQ MS MX NI PA PM PR SV SX TC TT US VC VG VI'],
+  SA: ['Sud America', 'AR BO BR CL CO EC FK GF GY PE PY SR UY VE'],
+  OC: ['Oceania', 'AS AU CK FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV VU WF WS']
+};
+let dxSeen = store.get('dxSeen', []);
+if (!Array.isArray(dxSeen)) dxSeen = [];
+let dxResult = null, dxBusy = false;
+function openDx() {
+  const d = $('#dlgDx');
+  const scope = prefs.dxScope || 'world';
+  d.querySelectorAll('#dxScope input').forEach(r => { r.checked = r.value === scope; });
+  $('#dxExclude').checked = !!prefs.dxExclude;
+  fillDxValue();
+  showDxResult();
+  openDialog(d);
+}
+function fillDxValue() {
+  const scope = prefs.dxScope || 'world';
+  const sel = $('#dxValue');
+  $('#dxValueFld').hidden = scope === 'world';
+  let opts = [];
+  if (scope === 'continent') opts = Object.entries(CONTINENTS).map(([k, v]) => [k, v[0]]);
+  else if (scope === 'country') opts = [...$('#country').options].filter(o => o.value).map(o => [o.value, o.textContent]);
+  else if (scope === 'lang') opts = [...$('#lang').options].filter(o => o.value).map(o => [o.value, o.textContent]);
+  else if (scope === 'genre') opts = GENRES.map(g => [g[0], g[1]]);
+  $('#dxValueLbl').textContent = { continent: 'Continente', country: 'Paese', lang: 'Lingua', genre: 'Genere' }[scope] || '';
+  sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }));
+  const want = (prefs.dxValue || {})[scope];
+  if (want && opts.some(o => o[0] === want)) sel.value = want;
+  $('#dxExcludeRow').hidden = scope === 'country';
+}
+function dxCountryPool(codes) {
+  const heard = prefs.dxExclude ? heardCountries() : new Set();
+  let pool = (codes || [...countryCounts.keys()]).filter(cc => (countryCounts.get(cc) || 0) > 0 && !heard.has(cc));
+  if (!pool.length && countryCounts.size === 0) pool = (codes || ['IT', 'FR', 'DE', 'ES', 'GB', 'US', 'BR', 'JP']).filter(cc => !heard.has(cc));
+  return pool;
+}
+async function dxTune() {
+  if (dxBusy) return;
+  dxBusy = true; $('#dxGo').disabled = true; $('#dxGo').textContent = 'Cerco…';
+  const scope = prefs.dxScope || 'world', val = $('#dxValue').value;
+  const avoid = new Set([...dxSeen, ...recents.map(r => r.stationuuid)]);
+  let found = null, list = [];
+  try {
+    for (let tries = 0; tries < 4 && !found; tries++) {
+      const p = { hidebroken: 'true', order: 'random', limit: 30 };
+      if (prefs.httpsOnly) p.is_https = 'true';
+      if (kbpsLimit()) p.bitrateMax = kbpsLimit();
+      if (scope === 'country') p.countrycode = val;
+      else if (scope === 'lang') p.language = val;
+      else if (scope === 'genre') { p.tag = val; p.tagExact = 'true'; }
+      else {
+        const pool = dxCountryPool(scope === 'continent' ? CONTINENTS[val][1].split(' ') : null);
+        if (!pool.length) { toast('Hai già ascoltato tutti i paesi di questo ambito: togli l\'esclusione.'); break; }
+        p.countrycode = pool[Math.floor(Math.random() * pool.length)];
+      }
+      if (prefs.dxExclude && (scope === 'lang' || scope === 'genre')) p.limit = 60;
+      const data = await api('stations/search', p, { ttl: 1 });
+      list = cleanList(Array.isArray(data) ? data : []);
+      const heard = prefs.dxExclude && scope !== 'country' ? heardCountries() : new Set();
+      found = list.find(s => !avoid.has(s.stationuuid) && !heard.has(s.countrycode)) || null;
+    }
+  } catch (e) { toast('Archivio non raggiungibile, riprova tra poco.'); }
+  dxBusy = false; $('#dxGo').disabled = false; $('#dxGo').textContent = dxResult ? '🎲 Un\'altra' : '🎲 Sintonizza';
+  if (!found) { if (!list.length) toast('Nessuna radio nuova in questo ambito: prova ad allargarlo.'); return; }
+  dxSeen = [found.stationuuid].concat(dxSeen.filter(x => x !== found.stationuuid)).slice(0, 300);
+  store.set('dxSeen', dxSeen);
+  dxResult = found;
+  play(found, list.filter(s => !avoid.has(s.stationuuid)));
+  showDxResult();
+  $('#dxGo').textContent = '🎲 Un\'altra';
+}
+function showDxResult() {
+  const box = $('#dxResult');
+  if (!dxResult) { box.replaceChildren(); box.hidden = true; return; }
+  box.hidden = false;
+  const s = dxResult;
+  const info = el('div', 'dx-info');
+  info.append(el('b', null, s.name), el('span', null, [(flag(s.countrycode) + ' ' + countryName(s.countrycode, s.country)).trim(), s.state, s.language ? langLabel(s.language.split(',')[0]) : ''].filter(Boolean).join(' · ')));
+  const fav = el('button', 'btn small', isFav(s.stationuuid) ? '♥ Nei preferiti' : '♡ Salva'); fav.type = 'button';
+  fav.onclick = () => { if (!isFav(s.stationuuid)) toggleFav(s); fav.textContent = '♥ Nei preferiti'; };
+  const map = el('button', 'btn small', '📍 Sul mappamondo'); map.type = 'button';
+  map.onclick = () => { closeDialog($('#dlgDx')); afterBack(() => showOnMap(s)); };
+  const row = el('div', 'row'); row.append(fav, map);
+  box.replaceChildren(logoNode(s), info, row);
+}
+$('#dxScope').addEventListener('change', e => { prefs.dxScope = e.target.value; savePrefs(); fillDxValue(); });
+$('#dxValue').addEventListener('change', e => { prefs.dxValue = Object.assign({}, prefs.dxValue, { [prefs.dxScope || 'world']: e.target.value }); savePrefs(); });
+$('#dxExclude').addEventListener('change', e => { prefs.dxExclude = e.target.checked; savePrefs(); });
+$('#dxGo').addEventListener('click', dxTune);
+$('#dxClose').addEventListener('click', () => closeDialog($('#dlgDx')));
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
 if (last && typeof last === 'object' && last.stationuuid) {

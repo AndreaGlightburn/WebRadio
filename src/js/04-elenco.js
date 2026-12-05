@@ -46,10 +46,10 @@ function rowNode(st, source) {
   // colonna tecnica: tocco → scheda della stazione
   const tech = el('button', 'tech st-info');
   tech.type = 'button';
-  tech.setAttribute('aria-label', 'Dettagli di ' + st.name + (httpOnly(st) || failsHere(st) ? ' (qui non parte: serve VLC o il sito)' : ''));
+  tech.setAttribute('aria-label', 'Dettagli di ' + st.name + (failsHere(st) ? ' (qui non è partita: serve VLC o il sito)' : ''));
   if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
   tech.append(el('span', 'ext-tag', '↗ VLC'), el('br', 'ext-br'));
-  if (failsHere(st) || httpOnly(st)) tech.classList.add('ext');
+  if (failsHere(st)) tech.classList.add('ext');
   tech.append(el('span', null, st.custom ? 'MIO' : st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
   if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
   tech.append(el('span', 'more', 'ⓘ'));
@@ -104,6 +104,8 @@ function render() {
   document.body.dataset.view = view;
   $('#viewTitle').parentElement.hidden = view === 'podcast' || view === 'home';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
+  $('#statsBox').hidden = view !== 'recent';
+  if (view === 'recent') renderStats();
   document.querySelectorAll('.tab').forEach(t => {
     if (t.dataset.view === (view === 'recent' ? 'home' : view)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
@@ -161,7 +163,17 @@ function searchParams(off) {
   if (prefs.lang && !widened) p.language = prefs.lang;   // il campo può elencare più lingue: corrispondenza parziale
   if (prefs.region && prefs.cc && !widened) { p.state = prefs.region; p.stateExact = 'true'; }
   if (prefs.httpsOnly) p.is_https = 'true';
+  const max = kbpsLimit(); if (max) p.bitrateMax = max;
   return p;
+}
+/* tetto di bitrate scelto in ⓘ; «solo su rete mobile» usa navigator.connection.type dove esiste */
+function kbpsLimit() {
+  const max = Number(prefs.maxKbps) || 0;
+  if (!max) return 0;
+  if (!prefs.kbpsMobile) return max;
+  const c = navigator.connection;
+  if (!c || !c.type) return max;          // tipo di rete non disponibile: si applica sempre
+  return c.type === 'cellular' ? max : 0;
 }
 
 let searchCtl = null, dupGroups = new Map();

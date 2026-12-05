@@ -477,10 +477,13 @@ async def accessibilita_axe(b, api):
             await pg.add_script_tag(content=axe)
             r = await pg.evaluate("axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}}).then(r => r.violations.map(v => v.id + ' (' + v.nodes.length + '): ' + v.nodes[0].target.join(' ')))")
             found.extend(f'{theme} {where}: {x}' for x in r)
-        for v in ('home', 'esplora', 'mappa', 'sala-radio', 'podcast', 'preferiti'):
+        for v in ('home', 'esplora', 'mappa', 'sala-radio', 'podcast', 'preferiti', 'recenti'):
             await pg.evaluate(f"location.hash='#{v}'"); await pg.wait_for_timeout(400); await run(v)
         await pg.click('#pWhere'); await pg.wait_for_selector('#dlgPlayer[open]'); await run('player grande'); await pg.click('#fpClose'); await pg.wait_for_timeout(300)
         await pg.locator('#list .st-info').first.click(); await pg.wait_for_selector('#dlgStation[open]'); await run('scheda')
+        await pg.go_back(); await pg.wait_for_timeout(300)
+        await pg.evaluate("location.hash='#home'"); await pg.wait_for_timeout(300)
+        await pg.locator('.home-grid button', has_text='Scoperta').click(); await pg.wait_for_selector('#dlgDx[open]'); await run('scoperta')
         await ctx.close()
     ok(not found, 'violazioni: ' + ' | '.join(found[:8]))
 
@@ -496,11 +499,54 @@ async def podcast_dalle_radio_che_non_partono(b, api):
     ok(await pg.locator('#list .st[data-id="ko1"] .pod-link').count() == 1, 'manca «Podcast» sulla riga della radio fallita')
     ok(await pg.locator('#list .st[data-id="ko1"] .tech.ext').count() == 1, 'manca il segno «↗ VLC» sulla radio fallita')
     ok('ko1' in (await pg.evaluate("localStorage.getItem('etere.v1.noPlay')") or ''), 'segno non ricordato')
-    ok(await pg.locator('#list .st[data-id="h1"] .tech.ext').count() == 1, 'manca il segno sulla radio solo http')
+    ok(await pg.locator('#list .st[data-id="h1"] .tech.ext').count() == 0, 'segno «↗ VLC» su una radio solo http mai provata')
     ok(await pg.locator('#list .st[data-id="s0"] .tech.ext').count() == 0, 'segno su una radio normale')
     await pg.click('#httpPods')
     await pg.wait_for_selector('#podView .st-main', timeout=8000)
     ok(pg.url.endswith('#podcast') and await pg.input_value('#podQ') == 'Radio Muta', f'ricerca podcast non avviata: {pg.url}')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def consumo_dati_e_tetto_bitrate(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:3]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('#list .st-info').first.click(); await pg.wait_for_selector('#dlgStation[open]')
+    ok('≈ 58 MB/ora' in await pg.locator('#stTech').inner_text(), 'stima MB/ora assente o errata (128 kbps → 58)')
+    await pg.go_back(); await pg.wait_for_timeout(300)
+    await pg.click('#btnInfo'); await pg.select_option('#optKbps', '64'); await pg.wait_for_timeout(600)
+    ok(any(c[2].get('bitrateMax') == '64' for c in api.calls), 'tetto di bitrate non applicato alla ricerca')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def scoperta_dx_non_ripete(b, api):
+    pool = [st(f'dx{i}', f'Lontana {i}', countrycode='PT', country='Portugal') for i in range(3)]
+    api.search = lambda q: pool if q.get('order') == 'random' else STATIONS[:3]
+    api.stream_ok = {'ok1', 'dx0', 'dx1', 'dx2'}
+    ctx, pg, err = await open_app(b, api, hash='home')
+    await pg.locator('.home-grid button', has_text='Scoperta').click(); await pg.wait_for_selector('#dlgDx[open]')
+    await pg.check('#dxScope input[value="continent"]'); await pg.select_option('#dxValue', 'EU')
+    names = []
+    for _ in range(3):
+        await pg.click('#dxGo'); await pg.wait_for_timeout(700)
+        names.append(await pg.locator('#dxResult b').inner_text())
+    ok(len(set(names)) == 3, f'scoperte ripetute: {names}')
+    q = [c[2] for c in api.calls if c[2].get('order') == 'random']
+    ok(q and all(x.get('countrycode') in 'AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SJ SK SM UA VA XK'.split() for x in q), f'paese fuori dal continente: {[x.get("countrycode") for x in q]}')
+    await pg.click('#dxGo'); await pg.wait_for_timeout(700)
+    ok(await pg.locator('#dxResult b').inner_text() == names[-1], 'esaurite le nuove, non deve riproporre una vecchia')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def statistiche_locali(b, api):
+    stats = {'since': 1764900000000, 'st': {'ok1': {'n': 'Radio Che Suona', 'cc': 'IT', 's': 5400}, 's1': {'n': 'Radio Prova 1', 'cc': 'PT', 's': 600}}, 'cc': {'IT': 5400, 'PT': 600}}
+    ctx, pg, err = await open_app(b, api, hash='recenti', storage={'etere.v1.stats': stats})
+    t = await pg.locator('#statsBox').inner_text()
+    ok('1 h 40 min' in t and '2 paesi' in t and 'Radio Che Suona' in t, f'statistiche: {t[:200]}')
+    await pg.locator('#statsBox button', has_text='Cancella').click(); await pg.click('#askYes'); await pg.wait_for_timeout(300)
+    ok('compariranno' in await pg.locator('#statsBox').inner_text(), 'statistiche non cancellate')
     ok(not err, f'errori js: {err}')
     await ctx.close()
 

@@ -110,6 +110,7 @@ async function openCat(c, force) {
   render();
   const base = { hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 120 };
   if (prefs.httpsOnly) base.is_https = 'true';
+  if (kbpsLimit()) base.bitrateMax = kbpsLimit();
   if (spCc) base.countrycode = spCc;
   const jobs = c.tags.map(tag => () => api('stations/search', Object.assign({ tag, tagExact: 'true' }, base), { ttl: 6e5 }))
     .concat((c.names || []).map(name => () => api('stations/search', Object.assign({ name }, base), { ttl: 6e5 })));

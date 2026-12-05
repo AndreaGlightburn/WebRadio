@@ -49,6 +49,8 @@ function safeUrl(u) {
   return /^https?:\/\//i.test(u) ? u : '';
 }
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+/* consumo indicativo: kbps × 0,45 = MB (decimali) all'ora, senza l'overhead della rete; bitrate ignoto → nessuna stima */
+const mbHour = kbps => kbps > 0 ? (kbps * 0.45 < 10 ? (kbps * 0.45).toFixed(1).replace('.', ',') : String(Math.round(kbps * 0.45))) : '';
 const str = (v, max) => String(v == null ? '' : v).slice(0, max || 300);
 
 /* tiene solo i campi che servono: i dati arrivano da un archivio pubblico */

@@ -3,7 +3,7 @@
 // IMPORTANTE: sullo stesso dominio (andreaglightburn.github.io) ci sono altre app con le loro cache:
 // questo service worker cancella SOLO le proprie cache (prefisso webradio- e la vecchia etere-v1.1).
 const PREFIX = 'webradio-';
-const CACHE = PREFIX + '1.7.1';
+const CACHE = PREFIX + '1.8';
 const LEGACY = ['etere-v1.1'];
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 

@@ -22,8 +22,9 @@ Riferimento: «ETERE — Piano di intervento e collaudo» (5/12/2026, baseline i
 | P2-04 Modalità auto | ALREADY IMPLEMENTED (1.7) | Stile «Auto» della radio da tavolo. Nessuna compatibilità Android Auto dichiarata. |
 | P2-05 Tema | ALREADY IMPLEMENTED (1.6) | |
 | P2-06 Multilingua | TODO | Da proporre. |
-| P2-07 Consumo dati | TODO | Da proporre. |
-| P3-01 DX | TODO | «Scoperta» in Home è un primo passo. |
+| P2-07 Consumo dati | DONE (1.8) | `01-utilita.js` (mbHour), `14-scheda.js`, `17-player-grande.js`, `04-elenco.js` (kbpsLimit). Test `consumo_dati_e_tetto_bitrate`. |
+| P3-01 DX | DONE (1.8) | `23-scoperta.js`. Test `scoperta_dx_non_ripete`. |
 | P3-02 Speciali/Radioascolto | ALREADY IMPLEMENTED (1.7) | Sala radio a 8 categorie con catalogo fonti. |
-| P3-03 Statistiche, sveglia | TODO | Sveglia: non affidabile in PWA a schermo spento. |
+| P3-03 Statistiche | DONE (1.8) | `22-statistiche.js`. Test `statistiche_locali`. |
+| P3-03 Sveglia | DEFERRED | Non affidabile in una PWA a schermo spento o app chiusa: servirebbe un'app nativa. |
 | Modalità TV | DEFERRED | Accantonata su richiesta. |

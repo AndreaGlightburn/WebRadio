@@ -120,6 +120,7 @@
     <button class="btn small" id="btnClearRecent" hidden>Svuota</button>
   </div>
   <section id="favTop" hidden></section>
+  <section id="statsBox" hidden></section>
   <ul class="list" id="list"></ul>
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
@@ -206,6 +207,25 @@
   </div>
 </dialog>
 
+<dialog id="dlgDx" aria-labelledby="dxT">
+  <h2 id="dxT">🎲 Scoperta DX</h2>
+  <p class="note">Una radio a caso nell'ambito che scegli. Per mondo e continente si estrae prima il paese, così escono anche quelli con poche radio. Le radio già uscite non vengono riproposte.</p>
+  <div class="seg" id="dxScope" role="radiogroup" aria-label="Ambito">
+    <label><input type="radio" name="dxs" value="world"> Mondo</label>
+    <label><input type="radio" name="dxs" value="continent"> Continente</label>
+    <label><input type="radio" name="dxs" value="country"> Paese</label>
+    <label><input type="radio" name="dxs" value="lang"> Lingua</label>
+    <label><input type="radio" name="dxs" value="genre"> Genere</label>
+  </div>
+  <div class="fld" id="dxValueFld"><label for="dxValue" id="dxValueLbl">Continente</label><select id="dxValue"></select></div>
+  <label class="check" id="dxExcludeRow"><input type="checkbox" id="dxExclude"><span>Escludi i paesi che ho già ascoltato</span></label>
+  <div class="dx-result" id="dxResult" hidden aria-live="polite"></div>
+  <div class="row" style="justify-content:space-between;margin-top:12px">
+    <button class="btn small" id="dxClose" type="button">Chiudi</button>
+    <button class="btn primary" id="dxGo" type="button">🎲 Sintonizza</button>
+  </div>
+</dialog>
+
 <dialog id="dlgInfo" aria-labelledby="dlgInfoT">
   <h2 id="dlgInfoT">Etere</h2>
   <p>Ascolta le webradio di tutto il mondo. L'elenco arriva da <a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a>, un archivio libero e gratuito mantenuto dalla comunità: se una radio manca, puoi aggiungerla lì e comparirà anche qui.</p>
@@ -222,6 +242,19 @@
     <input type="checkbox" id="optHttps">
     <span>Mostra solo le radio con flusso sicuro (HTTPS). Consigliato quando l'app è pubblicata su un sito HTTPS: le altre verrebbero bloccate dal browser.</span>
   </label>
+  <div class="fld">
+    <label for="optKbps">Consumo dati: bitrate massimo nelle ricerche</label>
+    <select id="optKbps">
+      <option value="0">Nessun limite</option>
+      <option value="64">Fino a 64 kbps (≈ 29 MB/ora)</option>
+      <option value="96">Fino a 96 kbps (≈ 43 MB/ora)</option>
+      <option value="128">Fino a 128 kbps (≈ 58 MB/ora)</option>
+    </select>
+  </div>
+  <label class="check">
+    <input type="checkbox" id="optKbpsMobile">
+    <span>Applica il limite solo su rete mobile (se il browser sa riconoscerla; altrimenti vale sempre). Le radio con bitrate non indicato restano visibili. Le stime escludono l'overhead di rete; un bitrate più alto non vuol dire per forza audio migliore.</span>
+  </label>
   <h3>Tema</h3>
   <div class="seg" role="radiogroup" aria-label="Tema" id="themeSeg">
     <label><input type="radio" name="theme" value="auto"> Automatico</label>
@@ -234,7 +267,7 @@
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.7.1 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.8 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>

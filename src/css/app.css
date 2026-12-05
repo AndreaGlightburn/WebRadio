@@ -31,6 +31,7 @@
 }
 :root[data-theme="night"] .logo img{filter:grayscale(1) sepia(1) saturate(5) hue-rotate(-45deg) brightness(.55)}
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--sans);
   min-height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
@@ -419,3 +420,19 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
 .tech.ext .ext-tag{display:inline}
 .tech .ext-br{display:none}
 .tech.ext .ext-br{display:inline}
+/* ── statistiche e scoperta ─────────────── */
+#statsBox{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.stats-head b{font-size:20px;color:var(--amber)}
+.stats-head span{color:var(--dim);font-size:14px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px;margin-top:8px}
+.stats-grid h3{margin:8px 0 4px;font-size:13px;color:var(--dim);font-weight:600}
+.stats-grid ol{margin:0;padding-left:20px;font-size:14px}
+.stats-grid li{margin:2px 0}
+.stats-grid li span{display:inline-block;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.stats-grid li i{font-style:normal;color:var(--dim);margin-left:6px;font-size:13px}
+.stats-pass{font-size:22px;line-height:1.4;margin:4px 0 10px;word-break:break-all}
+.dx-result{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding:10px;border:1px solid var(--amber);border-radius:12px}
+.dx-info{flex:1;min-width:0}
+.dx-info b{display:block}
+.dx-info span{font-size:13px;color:var(--dim)}
+.dx-result .row{flex-basis:100%;margin:0}

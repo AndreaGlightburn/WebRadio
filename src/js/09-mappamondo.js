@@ -137,6 +137,7 @@ async function searchNear(lon, lat, km) {
   const p = { geo_lat: lat.toFixed(4), geo_long: lon.toFixed(4), geo_distance: Math.round(km * 1000),
     has_geo_info: 'true', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 200 };
   if (prefs.httpsOnly) p.is_https = 'true';
+  if (kbpsLimit()) p.bitrateMax = kbpsLimit();
   try {
     const data = await api('stations/search', p, { signal: mapCtl.signal, ttl: 300000 });
     if (my !== mapReq) return;

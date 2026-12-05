@@ -3,7 +3,7 @@
 let suggested = [], suggestedFor = null;
 const SHORTCUTS = [
   ['📻', 'Radio', () => go('explore')], ['🌍', 'Mondo', () => go('map')], ['📡', 'Sala radio', () => go('special')],
-  ['♥', 'Preferiti', () => go('favs')], ['🕘', 'Cronologia', () => go('recent')], ['🎲', 'Scoperta', () => discover()]
+  ['♥', 'Preferiti', () => go('favs')], ['🕘', 'Cronologia', () => go('recent')], ['🎲', 'Scoperta', () => openDx()]
 ];
 function homeCountry() {
   if (prefs.cc) return prefs.cc;
@@ -17,6 +17,7 @@ async function loadSuggested() {
   try {
     const p = { countrycode: cc, hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 16 };
     if (prefs.httpsOnly) p.is_https = 'true';
+    if (kbpsLimit()) p.bitrateMax = kbpsLimit();
     const data = await api('stations/search', p, { persist: 6 * 36e5 });
     suggested = cleanList(Array.isArray(data) ? data : []).filter(s => !isFav(s.stationuuid)).slice(0, 8);
   } catch (e) { suggested = []; suggestedFor = null; }

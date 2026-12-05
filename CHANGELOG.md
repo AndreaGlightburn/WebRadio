@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8 — 2026-12-05 · P2/P3: consumo dati, Scoperta DX, statistiche
+- **Consumo dati (P2-07)**: stima «≈ MB/ora» (kbps × 0,45, MB decimali, senza overhead di rete) nella scheda della radio e nel player grande; nessuna stima se il bitrate non è indicato. In ⓘ «bitrate massimo» (64/96/128 kbps), sempre o solo su rete mobile (dove il browser la riconosce): vale per Radio, Mondo, Sala radio, Suggerite e Scoperta.
+- **Scoperta DX (P3-01)**: «Scoperta» in Home apre un pannello: ambito Mondo / Continente / Paese / Lingua / Genere; per mondo e continente si estrae prima il paese; niente ripetizioni (ultime 300 scoperte e le ascoltate di recente); «Escludi i paesi che ho già ascoltato»; salva nei preferiti, mostra sul mappamondo, «Un'altra».
+- **Statistiche locali (P3-03)**: in Cronologia tempo di ascolto totale, radio e paesi più ascoltati, passaporto dei paesi ascoltati; conteggio a passi di 15 s solo mentre la diretta suona; solo sul dispositivo, «Cancella statistiche».
+- **«↗ VLC»** solo dopo un fallimento reale nell'app: molte radio «solo http» partono lo stesso (es. Rai Radio 1).
+- Nuove chiavi: `stats`, `dxSeen`; preferenze `maxKbps`, `kbpsMobile`, `dxScope`, `dxValue`, `dxExclude`. Cache `webradio-1.8`. Rollback: commit `905c8be` (1.7.1).
+
 ## 1.7.1 — 2026-12-05 · Correzioni P0/P1 (piano «Etere_TODO_Claude»)
 - **Service worker**: in cache solo risposte 200 complete; nessuna pagina HTML restituita al posto di immagini, script o dati; audio e richieste parziali (Range) mai in cache; la pagina dell'app è salvata solo per le navigazioni sull'app stessa. Le cache delle altre app sullo stesso dominio restano intatte (verificato con cache sentinella).
 - **Aggiornamenti**: la nuova versione si attiva senza interrompere l'ascolto; se non stai ascoltando compare «Aggiorna».

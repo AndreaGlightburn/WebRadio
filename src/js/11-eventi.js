@@ -41,6 +41,10 @@ $('#vol').addEventListener('input', e => { audio.volume = Number(e.target.value)
 
 $('#btnInfo').addEventListener('click', () => openDialog($('#dlgInfo')));
 $('#dlgInfoClose').addEventListener('click', () => closeDialog($('#dlgInfo')));
+$('#optKbps').value = String(Number(prefs.maxKbps) || 0);
+$('#optKbpsMobile').checked = !!prefs.kbpsMobile;
+$('#optKbps').addEventListener('change', e => { prefs.maxKbps = Number(e.target.value) || 0; savePrefs(); specialCache.clear(); suggestedFor = null; loadPage(true); });
+$('#optKbpsMobile').addEventListener('change', e => { prefs.kbpsMobile = e.target.checked; savePrefs(); specialCache.clear(); suggestedFor = null; loadPage(true); });
 $('#optHttps').checked = !!prefs.httpsOnly;
 $('#optHttps').addEventListener('change', e => { prefs.httpsOnly = e.target.checked; savePrefs(); loadPage(true); });
 

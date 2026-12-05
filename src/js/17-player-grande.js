@@ -29,7 +29,7 @@ function buildFull() {
     art.replaceChildren(logoNode(current));
     $('#fpTitle').textContent = current.name;
     const place = [current.state, countryName(current.countrycode, current.country)].filter(Boolean).join(', ');
-    $('#fpSub').textContent = (flag(current.countrycode) + ' ' + place).trim();
+    $('#fpSub').textContent = (flag(current.countrycode) + ' ' + place).trim() + (current.bitrate ? ' · ' + current.bitrate + ' kbps ≈ ' + mbHour(current.bitrate) + ' MB/ora' : '');
     $('#fpSeekBox').hidden = true;
     $('#fpBackLbl').textContent = '⏮'; $('#fpBack').setAttribute('aria-label', 'Radio precedente');
     $('#fpFwdLbl').textContent = '⏭'; $('#fpFwd').setAttribute('aria-label', 'Radio successiva');
