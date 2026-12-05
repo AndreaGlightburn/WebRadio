@@ -340,3 +340,69 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
   .home-grid{grid-template-columns:repeat(6,1fr)}
   #homeView .list,#podView .list,body[data-view="favs"] #list,body[data-view="recent"] #list,body[data-view="explore"] #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
 }
+/* ── radio da tavolo ─────────────────────── */
+.home-desk{margin-top:8px}
+dialog.desk{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + var(--sat)) 16px calc(12px + var(--sab));
+  background:#120e0a;color:#f4ead9;display:none;flex-direction:column;gap:12px;--dk:#ffb14a}
+dialog.desk[open]{display:flex}
+.dk-top{display:flex;gap:8px;align-items:center}
+.dk-top .dk-var{flex:1;max-width:340px}
+.desk .seg{display:flex;flex-wrap:nowrap;gap:0;margin:0;border:1px solid #3a3026;border-radius:10px;overflow:hidden}
+.desk .seg button{flex:1;padding:8px 6px;background:none;border:0;color:#bfae95;font-size:14px}
+.desk .seg button[aria-pressed="true"]{background:var(--dk);color:#120e0a;font-weight:600}
+.dk-small{margin-left:auto;background:none;border:1px solid #3a3026;border-radius:10px;color:#bfae95;padding:8px 10px;font-size:14px}
+.dk-small+.dk-small{margin-left:0}
+.dk-small[aria-pressed="true"]{color:var(--dk);border-color:var(--dk)}
+.dk-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;min-height:0}
+.dk-clock{text-align:center}
+.dk-clock b{display:block;font:300 clamp(56px,20vw,140px)/1 var(--mono);letter-spacing:.02em;color:var(--dk);text-shadow:0 0 18px rgba(255,177,74,.35)}
+.dk-clock span{display:block;margin-top:4px;color:#bfae95;text-transform:capitalize}
+.dk-face{background:linear-gradient(#2a2219,#1b1611);border:1px solid #3a3026;border-radius:18px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.dk-name{font-size:clamp(22px,6.5vw,40px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.dk-status{color:#bfae95;margin-top:4px;min-height:1.3em;font-size:15px}
+.dk-dial{position:relative;height:30px;margin:14px 0;border-radius:8px;background:repeating-linear-gradient(90deg,#4a3d2f 0 1px,transparent 1px 10px),#16120e;border:1px solid #3a3026}
+.dk-dial i{position:absolute;top:2px;bottom:2px;width:2px;background:#ff5a3c;box-shadow:0 0 8px #ff5a3c;transition:left .6s ease}
+.dk-ctl{display:flex;justify-content:center;gap:16px;margin:4px 0 12px}
+.dk-ctl button{width:64px;height:64px;border-radius:50%;border:1px solid #4a3d2f;background:#231c15;color:#f4ead9;font-size:24px}
+.dk-ctl button.main{width:80px;height:80px;background:var(--dk);color:#120e0a;border:0;font-size:30px}
+.desk .vol{display:block;width:100%;accent-color:var(--dk)}
+.dk-mem{display:flex;flex-direction:column;gap:8px}
+.dk-bank{max-width:200px}
+.dk-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dk-slot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:58px;padding:8px 10px;border-radius:12px;border:1px solid #3a3026;
+  background:#1b1611;color:#f4ead9;text-align:left;overflow:hidden}
+.dk-slot b{font:600 12px var(--mono);color:var(--dk)}
+.dk-slot span{font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dk-slot:disabled{opacity:.4}
+.dk-slot.on{border-color:var(--dk);box-shadow:inset 0 0 0 1px var(--dk)}
+.desk button:focus-visible{outline:3px solid var(--dk);outline-offset:2px}
+@media (orientation:landscape) and (min-width:600px){
+  .dk-main{flex-direction:row;align-items:center}
+  .dk-clock{flex:1}.dk-face{flex:1.2}
+  .dk-slots{grid-template-columns:repeat(6,1fr)}
+}
+/* comodino: ambra attenuata, orologio in primo piano, niente bagliori */
+dialog.desk[data-v="comodino"]{background:#000;--dk:#a8641a;color:#9c8a70}
+dialog.desk[data-v="comodino"] .dk-clock b{text-shadow:none;font-size:clamp(72px,26vw,180px)}
+dialog.desk[data-v="comodino"] .dk-face{background:#0a0806;border-color:#211a12}
+dialog.desk[data-v="comodino"] .dk-dial,dialog.desk[data-v="comodino"] .dk-mem{display:none}
+dialog.desk[data-v="comodino"] .dk-dial i{box-shadow:none}
+/* auto: tasti enormi, alto contrasto, orologio piccolo */
+dialog.desk[data-v="auto"]{background:#000;color:#fff;--dk:#ffc266}
+dialog.desk[data-v="auto"] .dk-clock b{font-size:clamp(36px,10vw,64px);text-shadow:none}
+dialog.desk[data-v="auto"] .dk-clock span,dialog.desk[data-v="auto"] .dk-dial{display:none}
+dialog.desk[data-v="auto"] .dk-ctl button{width:88px;height:88px;font-size:34px}
+dialog.desk[data-v="auto"] .dk-ctl button.main{width:110px;height:110px;font-size:42px}
+dialog.desk[data-v="auto"] .dk-slot{min-height:76px}
+dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
+@media (max-width:420px){.dk-small{padding:8px 10px;font-size:15px}.dk-small span{display:none}.desk .seg button{font-size:13px;padding:8px 4px}}
+@media (max-height:520px){
+  dialog.desk{gap:8px}
+  .dk-clock b{font-size:min(18vw,26vh)}
+  .dk-dial{display:none}
+  .dk-face{padding:10px 14px}
+  .dk-ctl{margin:4px 0 6px}
+  .dk-ctl button{width:52px;height:52px;font-size:20px}.dk-ctl button.main{width:64px;height:64px;font-size:24px}
+  .dk-slot{min-height:46px}
+}
+@media (prefers-reduced-motion:reduce){.dk-dial i{transition:none}}

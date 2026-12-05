@@ -55,6 +55,7 @@ function artNode(src, name) {
 }
 /* aggiorna stato e icona del player grande (chiamata da setStatus e dai tempi delle puntate) */
 function updateFull() {
+  updateDesk();
   const d = $('#dlgPlayer');
   if (!d || !d.open) return;
   $('#fpStatus').textContent = $('#pStatus').textContent;

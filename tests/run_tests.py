@@ -748,6 +748,24 @@ async def layout_largo_mappa_affiancata(b, api):
     await ctx.close()
 
 @test
+async def radio_da_tavolo(b, api):
+    banks = {'A': [GOOD, None, None, None, None, None], 'B': [None] * 6, 'C': [None] * 6}
+    ctx, pg, err = await open_app(b, api, hash='home', storage={'etere.v1.banks': banks})
+    await pg.click('.home-desk'); await pg.wait_for_selector('#dlgDesk[open]')
+    ok(':' in await pg.locator('#dkTime').inner_text(), 'orologio assente')
+    ok(await pg.locator('.dk-slot').count() == 6, 'memorie mancanti')
+    await pg.keyboard.press('1'); await pg.wait_for_timeout(1200)
+    ok(await pg.locator('#dkName').inner_text() == 'Radio Che Suona', 'tasto 1 non sintonizza la memoria')
+    ok('on' in (await pg.locator('.dk-slot').first.get_attribute('class')), 'memoria attiva non evidenziata')
+    await pg.locator('.dk-var button', has_text='Comodino').click()
+    ok(await pg.evaluate("document.querySelector('#dlgDesk').dataset.v") == 'comodino', 'stile comodino non applicato')
+    ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.prefs')).desk") == 'comodino', 'stile non ricordato')
+    await pg.go_back(); await pg.wait_for_timeout(300)
+    ok(await pg.locator('#dlgDesk[open]').count() == 0, 'Indietro non chiude la radio da tavolo')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
 async def podcast_ricerca_puntata_e_player(b, api):
     ctx, pg, err = await open_app(b, api)
     await pg.click('.tab[data-view="podcast"]')

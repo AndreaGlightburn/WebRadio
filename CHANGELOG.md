@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.7 — 2026-12-05 · Fase 2b (esperienza)
+
+**Navigazione**
+- Nuova barra: **Home · Radio · Mondo · Sala radio · Podcast · Preferiti**. L'app si apre sulla Home. I Recenti diventano «Cronologia» (dalla Home, indirizzo `#recenti`). `#speciali` porta ancora alla Sala radio (`#sala-radio`).
+- **Home**: ricerca «Cerca radio, città, paese…», sei scorciatoie (Radio, Mondo, Sala radio, Preferiti, Cronologia, Scoperta = radio a caso nel mondo), «Riprendi» (ultima radio o puntata a metà), ultime ascoltate, preferiti, radio suggerite del tuo paese, «Radio da tavolo».
+
+**Player**
+- Toccando il nome nel mini player si apre il **player grande**: logo, stato, volume, azioni (mappamondo, Che brano è?, Podcast della radio, timer, radio da tavolo). Per le puntate: barra di avanzamento, −15 s / +30 s, velocità 0,75–2×.
+- **hls.js** servito dal repository (`vendor/hls.min.js`); la CDN resta solo di riserva.
+
+**Podcast** (catalogo pubblico Apple, nessuna chiave)
+- Ricerca, scheda del programma con le ultime 100 puntate, «Segui», «Continua ad ascoltare» con barra di avanzamento, puntate ascoltate segnate.
+- La posizione si salva ogni 5 s e alla chiusura; riprende da dove eri (se oltre 20 s). Velocità ricordata. Comandi da schermata di blocco con avanzamento.
+- «🎙 Podcast» nella scheda di ogni radio e nel player grande: cerca i programmi dell'emittente (in cima quelli pubblicati da lei, segnati «editore»).
+
+**Sala radio** (ex Speciali)
+- 8 categorie del brief: AIR, MARINE, HAM, SCANNER, METEO, SDR, SHORTWAVE, TRAFFIC (Onde corte e SDR ora separate).
+- Ogni categoria distingue **▶ audio nell'app** (Radio Browser) da **🎛 ricevitori interattivi** e **ℹ siti informativi**; per le fonti esterne: fornitore, tipo, termini, «solo HTTP» se serve. Si aprono sempre sul sito ufficiale. 12 fonti in catalogo.
+
+**Mondo**
+- «Vai a un paese»: il globo vola sul paese e cerca le radio. Punti vicini raggruppati con il numero (tocco = avvicina). Filtro genere sulle radio della zona.
+- Tastiera: frecce per ruotare, + / − zoom, Invio cerca al centro.
+- «☰ Solo elenco» (ricordato): nasconde il globo per i dispositivi lenti, con «📍 Vicino a me».
+
+**Radio da tavolo**
+- Schermo intero con orologio, nome grande, stato, scala con ago, volume e le 6 memorie del banco scelto. Stili **Tavolo**, **Comodino** (ambra attenuata, solo orologio e radio), **Auto** (tasti enormi). Orizzontale supportato.
+- «☀ Schermo acceso» solo se lo chiedi (Screen Wake Lock), rilasciato all'uscita.
+- Tasti 1–6 per le memorie, frecce ← → per precedente/successiva, tasti multimediali.
+
+**Tablet e desktop** (da 900 px): mappa ed elenco affiancati, Sala radio con le fonti a lato, elenchi su due colonne.
+
+- 7 test nuovi, 38/38 superati. Cache `webradio-1.7`. Nessuna chiave dati cambiata; nuove: `podFollow`, `podPos`, `lastAt`. Rollback: commit `cf34518` (1.6.1).
+
 ## 1.6.1 — 2026-12-05 · correzioni da segnalazioni
 - **Radio doppie unite**: la stessa radio inserita più volte nell'archivio (stesso nome a meno di maiuscole, accenti e punteggiatura nello stesso paese, oppure stesso indirizzo di stream) diventa una sola riga, quella più ascoltata, con scritto «N flussi». Gli indirizzi delle copie diventano flussi di riserva: se il primo non parte, il player prova gli altri. Le varianti con nome diverso (es. «… - Lazio») restano separate.
 - **Filtro lingua**: corrispondenza parziale, perché il campo lingua può elencarne più d'una (es. «amharic,english»).

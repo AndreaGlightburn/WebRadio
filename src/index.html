@@ -176,6 +176,36 @@
   </div>
 </nav>
 
+<dialog id="dlgDesk" class="desk" aria-label="Radio da tavolo">
+  <div class="dk-top">
+    <div class="seg dk-var" role="radiogroup" aria-label="Stile">
+      <button type="button" data-v="tavolo" aria-pressed="true">Tavolo</button>
+      <button type="button" data-v="comodino" aria-pressed="false">Comodino</button>
+      <button type="button" data-v="auto" aria-pressed="false">Auto</button>
+    </div>
+    <button type="button" class="dk-small" id="dkWake" aria-pressed="false" aria-label="Tieni acceso lo schermo" title="Tieni acceso lo schermo">☀<span> Schermo acceso</span></button>
+    <button type="button" class="dk-small" id="dkClose" aria-label="Chiudi la radio da tavolo">✕</button>
+  </div>
+  <div class="dk-main">
+    <div class="dk-clock"><b id="dkTime">--:--</b><span id="dkDate"></span></div>
+    <div class="dk-face">
+      <div class="dk-name" id="dkName">—</div>
+      <div class="dk-status" id="dkStatus" aria-live="polite"></div>
+      <div class="dk-dial" aria-hidden="true"><i id="dkNeedle"></i></div>
+      <div class="dk-ctl">
+        <button type="button" id="dkPrev" aria-label="Precedente">⏮</button>
+        <button type="button" id="dkToggle" class="main" aria-label="Riproduci">▶</button>
+        <button type="button" id="dkNext" aria-label="Successiva">⏭</button>
+      </div>
+      <input class="vol" id="dkVol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+    </div>
+  </div>
+  <div class="dk-mem">
+    <div class="seg dk-bank" role="radiogroup" aria-label="Banco di memorie"></div>
+    <div class="dk-slots" id="dkSlots"></div>
+  </div>
+</dialog>
+
 <dialog id="dlgInfo" aria-labelledby="dlgInfoT">
   <h2 id="dlgInfoT">Etere</h2>
   <p>Ascolta le webradio di tutto il mondo. L'elenco arriva da <a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a>, un archivio libero e gratuito mantenuto dalla comunità: se una radio manca, puoi aggiungerla lì e comparirà anche qui.</p>
@@ -204,7 +234,7 @@
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.6.1 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.7 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>

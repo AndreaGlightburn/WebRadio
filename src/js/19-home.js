@@ -53,6 +53,8 @@ function renderHome() {
   const grid = el('div', 'home-grid');
   for (const [icon, label, fn] of SHORTCUTS) { const b = el('button'); b.type = 'button'; b.append(el('span', null, icon), document.createTextNode(label)); b.onclick = fn; grid.append(b); }
   parts.push(grid);
+  const desk = el('button', 'btn small home-desk', '🕰 Radio da tavolo'); desk.type = 'button'; desk.onclick = openDesk;
+  parts.push(desk);
 
   // riprendi: puntata a metà o ultima radio, se non si sta già ascoltando
   if (audio.paused) {
