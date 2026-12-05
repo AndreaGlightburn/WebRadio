@@ -6,7 +6,7 @@ if (last && last.stationuuid) {
   setStatus('paused', 'Ultima ascoltata · ' + stationLine(current));
 }
 buildCats();
-view = viewFromHash() || 'explore';
+view = viewFromHash() || 'home';
 if (!/^#(radio-|importa=)/.test(location.hash)) {
   try { history.replaceState({ view }, '', location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
 }

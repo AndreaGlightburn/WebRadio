@@ -71,11 +71,11 @@ function setState(kind, msg, retry) {
 }
 
 function markCurrent() {
-  listEl.querySelectorAll('.st').forEach(li => li.classList.toggle('on', !!current && li.dataset.id === current.stationuuid));
+  document.querySelectorAll('#list .st, #homeView .st').forEach(li => li.classList.toggle('on', !!current && li.dataset.id === current.stationuuid));
 }
 
 function render() {
-  const titles = { explore: 'Esplora', map: 'Radio della zona', special: 'Radio speciali', podcast: 'Podcast', favs: 'Preferiti', recent: 'Ascoltate di recente' };
+  const titles = { home: 'Home', explore: 'Radio', map: 'Radio della zona', special: 'Sala radio', podcast: 'Podcast', favs: 'Preferiti', recent: 'Ascoltate di recente' };
   let title = titles[view];
   if (view === 'favs' && favs.length) title += ' · ' + favs.length;
   if (view === 'map' && mapPoints.length) title += ' · ' + mapPoints.length;
@@ -88,10 +88,11 @@ function render() {
   $('#favTools').hidden = view !== 'favs';
   $('#favTop').hidden = view !== 'favs';
   $('#podView').hidden = view !== 'podcast';
-  $('#viewTitle').parentElement.hidden = view === 'podcast';
+  $('#homeView').hidden = view !== 'home';
+  $('#viewTitle').parentElement.hidden = view === 'podcast' || view === 'home';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
   document.querySelectorAll('.tab').forEach(t => {
-    if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    if (t.dataset.view === (view === 'recent' ? 'home' : view)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   if (view === 'explore') {
     listEl.replaceChildren(...results.map(s => rowNode(s, results)));
@@ -111,6 +112,11 @@ function render() {
       : 'Nessuna radio con posizione in quest\'area. Allontana lo zoom e tocca di nuovo per cercare in un raggio più ampio.'));
     return;
   }
+  if (view === 'home') {
+    listEl.replaceChildren(); setState('text', '');
+    renderHome();
+    return;
+  }
   if (view === 'podcast') {
     listEl.replaceChildren(); setState('text', '');
     renderPodcast();
@@ -118,7 +124,8 @@ function render() {
   }
   if (view === 'special') {
     listEl.replaceChildren(...specialResults.map(s => rowNode(s, specialResults)));
-    if (!specialCat) setState('text', 'Scegli una categoria.');
+    renderSources();
+    if (!specialCat) setState('text', 'Scegli una categoria per vedere audio e fonti.');
     else if (specialLoading) setState('loading');
     else if (specialError) setState('error', null, () => openCat(specialCat, true));
     else setState('text', specialResults.length ? '' : 'Al momento nessuna radio attiva in questa categoria.');

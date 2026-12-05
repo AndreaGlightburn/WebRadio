@@ -166,8 +166,9 @@ ul.list{list-style:none;margin:0;padding:0}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-top:1px solid var(--line);
   padding-bottom:var(--sab)}
 .tabs .wrap{display:flex;height:var(--tabs-h)}
-.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;
-  color:var(--faint);letter-spacing:.04em}
+.tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;
+  color:var(--faint);letter-spacing:.02em;white-space:nowrap}
+@media (max-width:380px){.tab{font-size:10px;letter-spacing:0}}
 .tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-current="page"]{color:var(--amber)}
 
@@ -321,6 +322,21 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
 .ep-bar i{display:block;height:100%;background:var(--amber)}
 .st.done .nm{color:var(--dim)}
 .pod-badge{font:10px var(--mono);color:var(--amber);border:1px solid var(--amber);border-radius:6px;padding:0 4px;margin-left:6px;vertical-align:1px}
+.ext .src-meta{color:var(--faint);font-size:11px;margin-top:2px}
+/* ── home ─────────────────────────────────── */
+#homeView{padding-top:14px}
+.home-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+.home-grid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border:1px solid var(--line);
+  border-radius:12px;background:var(--panel);color:var(--ink);font-size:13px;min-height:72px}
+.home-grid button span{font-size:22px;line-height:1}
+.home-grid button:hover,.home-grid button:focus-visible{border-color:var(--amber)}
+.home-sec{display:flex;align-items:baseline;justify-content:space-between;margin:18px 0 2px}
+.home-sec h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.home-sec button{background:none;border:0;color:var(--amber);font-size:13px;padding:6px 0}
+.home-resume{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 12px;border:1px solid var(--amber);
+  border-radius:12px;background:var(--panel);color:var(--ink);text-align:left}
+.home-resume b{display:block}
+.home-resume small{color:var(--dim)}
 </style>
 </head>
 <body>
@@ -371,6 +387,7 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
 </header>
 
 <main class="wrap">
+  <section id="homeView" hidden></section>
   <section id="mapView" hidden>
     <div class="globe-box">
       <canvas id="globe" aria-label="Mappamondo: trascina per ruotare, tocca un punto per cercare le radio vicine"></canvas>
@@ -397,7 +414,7 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
       <select id="spCountry"><option value="">Tutto il mondo</option></select>
     </div>
     <div class="cats" id="cats"></div>
-    <p class="note">Sono stream inseriti dalla comunità in Radio Browser, quindi la copertura varia. Gli stream di LiveATC e Broadcastify sono esclusi perché i loro termini non ne permettono l'uso in altre app: li trovi tra le fonti esterne qui sotto.</p>
+    <p class="note">Ogni categoria distingue <b>▶ audio nell'app</b> (stream inseriti dalla comunità in Radio Browser, copertura variabile), <b>🎛 ricevitori interattivi</b> e <b>ℹ siti informativi</b>, che si aprono sul sito del fornitore. Gli stream di LiveATC e Broadcastify sono esclusi perché i loro termini non ne permettono l'uso in altre app. Ascoltare online non rende lecito intercettare o diffondere comunicazioni non destinate al pubblico.</p>
   </section>
   <div class="view-head">
     <h2 id="viewTitle">Esplora</h2>
@@ -415,14 +432,7 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
   <section id="podView" hidden></section>
-  <section class="ext" id="extLinks" hidden>
-    <h2>Fonti esterne</h2>
-    <a href="https://www.liveatc.net/" target="_blank" rel="noopener"><span class="ci">✈️</span><span><b>LiveATC.net</b><small>Torri di controllo e centri radar di tutto il mondo</small></span><i>↗</i></a>
-    <a href="https://www.broadcastify.com/listen/" target="_blank" rel="noopener"><span class="ci">🚨</span><span><b>Broadcastify</b><small>Migliaia di scanner USA: polizia, pompieri, soccorso</small></span><i>↗</i></a>
-    <a href="https://openmhz.com/" target="_blank" rel="noopener"><span class="ci">📡</span><span><b>OpenMHz</b><small>Chiamate dei sistemi radio trunked USA, anche in riascolto</small></span><i>↗</i></a>
-    <a href="http://websdr.org/" target="_blank" rel="noopener"><span class="ci">🎛️</span><span><b>WebSDR</b><small>Ricevitori SDR via web: scegli tu frequenza e modo</small></span><i>↗</i></a>
-    <a href="https://rx.linkfanel.net/" target="_blank" rel="noopener"><span class="ci">🗺️</span><span><b>Mappa KiwiSDR</b><small>Ricevitori pubblici 0–30 MHz sparsi per il mondo</small></span><i>↗</i></a>
-  </section>
+  <section class="ext" id="extLinks" hidden></section>
 </main>
 
 <section class="player" id="player" hidden aria-label="Riproduzione">
@@ -453,23 +463,23 @@ dialog.fullp h2{margin:8px 0 0;font-size:22px;text-align:center;max-width:520px;
 
 <nav class="tabs" aria-label="Sezioni">
   <div class="wrap">
-    <button class="tab" data-view="explore" aria-current="page">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Esplora
+    <button class="tab" data-view="home">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home
+    </button>
+    <button class="tab" data-view="explore">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Radio
     </button>
     <button class="tab" data-view="map">
-      <svg viewBox="0 0 24 24"><path d="M12 21s-7-5.8-7-11.5a7 7 0 0 1 14 0C19 15.2 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mappa
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Mondo
     </button>
     <button class="tab" data-view="special">
-      <svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>Speciali
+      <svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>Sala radio
     </button>
     <button class="tab" data-view="podcast">
       <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Podcast
     </button>
     <button class="tab" data-view="favs">
       <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Preferiti
-    </button>
-    <button class="tab" data-view="recent">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recenti
     </button>
   </div>
 </nav>
@@ -989,11 +999,11 @@ function setState(kind, msg, retry) {
 }
 
 function markCurrent() {
-  listEl.querySelectorAll('.st').forEach(li => li.classList.toggle('on', !!current && li.dataset.id === current.stationuuid));
+  document.querySelectorAll('#list .st, #homeView .st').forEach(li => li.classList.toggle('on', !!current && li.dataset.id === current.stationuuid));
 }
 
 function render() {
-  const titles = { explore: 'Esplora', map: 'Radio della zona', special: 'Radio speciali', podcast: 'Podcast', favs: 'Preferiti', recent: 'Ascoltate di recente' };
+  const titles = { home: 'Home', explore: 'Radio', map: 'Radio della zona', special: 'Sala radio', podcast: 'Podcast', favs: 'Preferiti', recent: 'Ascoltate di recente' };
   let title = titles[view];
   if (view === 'favs' && favs.length) title += ' · ' + favs.length;
   if (view === 'map' && mapPoints.length) title += ' · ' + mapPoints.length;
@@ -1006,10 +1016,11 @@ function render() {
   $('#favTools').hidden = view !== 'favs';
   $('#favTop').hidden = view !== 'favs';
   $('#podView').hidden = view !== 'podcast';
-  $('#viewTitle').parentElement.hidden = view === 'podcast';
+  $('#homeView').hidden = view !== 'home';
+  $('#viewTitle').parentElement.hidden = view === 'podcast' || view === 'home';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
   document.querySelectorAll('.tab').forEach(t => {
-    if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    if (t.dataset.view === (view === 'recent' ? 'home' : view)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   if (view === 'explore') {
     listEl.replaceChildren(...results.map(s => rowNode(s, results)));
@@ -1029,6 +1040,11 @@ function render() {
       : 'Nessuna radio con posizione in quest\'area. Allontana lo zoom e tocca di nuovo per cercare in un raggio più ampio.'));
     return;
   }
+  if (view === 'home') {
+    listEl.replaceChildren(); setState('text', '');
+    renderHome();
+    return;
+  }
   if (view === 'podcast') {
     listEl.replaceChildren(); setState('text', '');
     renderPodcast();
@@ -1036,7 +1052,8 @@ function render() {
   }
   if (view === 'special') {
     listEl.replaceChildren(...specialResults.map(s => rowNode(s, specialResults)));
-    if (!specialCat) setState('text', 'Scegli una categoria.');
+    renderSources();
+    if (!specialCat) setState('text', 'Scegli una categoria per vedere audio e fonti.');
     else if (specialLoading) setState('loading');
     else if (specialError) setState('error', null, () => openCat(specialCat, true));
     else setState('text', specialResults.length ? '' : 'Al momento nessuna radio attiva in questa categoria.');
@@ -1372,7 +1389,7 @@ function play(st, source) {
   mode = 'live'; curEp = null;
   current = st;
   if (source) queue = source;
-  store.set('last', st);
+  store.set('last', st); store.set('lastAt', Date.now());
   showPlayer(st);
   markCurrent();
   queueDraw();
@@ -1967,23 +1984,72 @@ if (window.matchMedia) {
 }
 
 /* ════════ radio speciali ════════ */
+/* Sala radio: otto categorie (brief §06). Per ognuna: audio riproducibile nell'app (stream di Radio Browser
+   cercati per etichetta/nome) e fonti esterne del catalogo SOURCES, che si aprono sul sito del fornitore. */
 const SPECIALS = [
-  { id: 'atc', icon: '✈️', name: 'Traffico aereo', desc: 'Torri di controllo e frequenze aeronautiche',
+  { id: 'atc', code: 'AIR', icon: '✈️', name: 'Aeronautica', desc: 'Torri di controllo e comunicazioni aeronautiche pubblicate',
     tags: ['atc', 'air traffic control', 'air traffic', 'aviation', 'airport', 'airband', 'aircraft'] },
-  { id: 'scanner', icon: '🚨', name: 'Scanner soccorso', desc: 'Polizia, vigili del fuoco, emergenze (soprattutto USA)',
-    tags: ['police', 'scanner', 'police scanner', 'fire', 'fire department', 'emergency', 'public safety', 'ems', 'sheriff'] },
-  { id: 'weather', icon: '🌦️', name: 'Meteo', desc: 'Radio e bollettini meteo, come NOAA Weather Radio',
-    tags: ['weather', 'noaa', 'weather radio', 'noaa weather radio', 'meteo'] },
-  { id: 'marine', icon: '⚓', name: 'Mare', desc: 'Comunicazioni marittime e avvisi ai naviganti',
+  { id: 'marine', code: 'MARINE', icon: '⚓', name: 'Mare', desc: 'Comunicazioni marittime e avvisi ai naviganti',
     tags: ['marine', 'maritime', 'marine vhf', 'coast guard', 'shipping'] },
-  { id: 'ham', icon: '📻', name: 'Radioamatori', desc: 'Ripetitori, reti e collegamenti radioamatoriali',
+  { id: 'ham', code: 'HAM', icon: '📻', name: 'Radioamatori', desc: 'Ripetitori, reti e attività radioamatoriali',
     tags: ['ham radio', 'amateur radio', 'hamradio', 'ham', 'radioamateur', 'radioamatori', 'repeater'] },
-  { id: 'sw', icon: '🌐', name: 'Onde corte e SDR', desc: 'Ritrasmissioni da ricevitori e SDR',
-    tags: ['shortwave', 'sdr', 'kurzwelle', 'onde corte', 'utility', 'numbers station'] },
-  { id: 'traffic', icon: '🚗', name: 'Viabilità', desc: 'Notiziari sul traffico stradale',
+  { id: 'scanner', code: 'SCANNER', icon: '🚨', name: 'Scanner', desc: 'Trasmissioni pubbliche autorizzate di soccorso (soprattutto USA)',
+    tags: ['police', 'scanner', 'police scanner', 'fire', 'fire department', 'emergency', 'public safety', 'ems', 'sheriff'] },
+  { id: 'weather', code: 'METEO', icon: '🌦️', name: 'Meteo', desc: 'Bollettini meteorologici, come NOAA Weather Radio',
+    tags: ['weather', 'noaa', 'weather radio', 'noaa weather radio', 'meteo'] },
+  { id: 'sdr', code: 'SDR', icon: '🎛️', name: 'Ricevitori SDR', desc: 'Ricevitori remoti: scegli tu frequenza e modo',
+    tags: ['sdr', 'websdr', 'kiwisdr'] },
+  { id: 'sw', code: 'SHORTWAVE', icon: '🌐', name: 'Onde corte', desc: 'Ascolto internazionale e stazioni utility',
+    tags: ['shortwave', 'kurzwelle', 'onde corte', 'short wave', 'utility', 'numbers station', 'dx'] },
+  { id: 'traffic', code: 'TRAFFIC', icon: '🚗', name: 'Viabilità', desc: 'Informazioni pubbliche sul traffico stradale',
     tags: ['traffic', 'traffic news', 'isoradio', 'verkehr', 'traffic information', 'traffico', 'viabilità', 'infomobilità'],
     names: ['isoradio', 'traffico', 'viabilità', 'traffic', 'verkehr', 'trafic'] }
 ];
+/* Catalogo fonti esterne (modello del brief, campi essenziali). type: receiver = ricevitore interattivo,
+   info = sito informativo. Non sono stream: si aprono sempre sul sito ufficiale, nessuna integrazione. */
+const SOURCES = [
+  { id: 'liveatc', cat: 'atc', type: 'info', name: 'LiveATC.net', provider: 'LiveATC', url: 'https://www.liveatc.net/',
+    desc: 'Torri di controllo e centri radar di tutto il mondo', terms: 'Ascolto solo sul loro sito o app: i termini non consentono l\'uso in altre app.' },
+  { id: 'marinetraffic', cat: 'marine', type: 'info', name: 'MarineTraffic', provider: 'MarineTraffic', url: 'https://www.marinetraffic.com/',
+    desc: 'Posizione delle navi in tempo reale (AIS), senza audio', terms: 'Servizio gratuito con funzioni a pagamento.' },
+  { id: 'repeaterbook', cat: 'ham', type: 'info', name: 'RepeaterBook', provider: 'RepeaterBook', url: 'https://www.repeaterbook.com/',
+    desc: 'Elenco mondiale dei ponti radioamatoriali', terms: 'Consultazione gratuita.' },
+  { id: 'broadcastify', cat: 'scanner', type: 'info', name: 'Broadcastify', provider: 'Broadcastify', url: 'https://www.broadcastify.com/listen/',
+    desc: 'Migliaia di scanner USA: polizia, pompieri, soccorso', terms: 'Ascolto solo sul loro sito o app: i termini non consentono l\'uso in altre app.' },
+  { id: 'openmhz', cat: 'scanner', type: 'info', name: 'OpenMHz', provider: 'OpenMHz', url: 'https://openmhz.com/',
+    desc: 'Chiamate dei sistemi radio trunked USA, anche in riascolto', terms: 'Ascolto sul loro sito.' },
+  { id: 'nwr', cat: 'weather', type: 'info', name: 'NOAA Weather Radio', provider: 'NOAA / National Weather Service', url: 'https://www.weather.gov/nwr/',
+    desc: 'Rete ufficiale dei bollettini meteo USA: frequenze e trasmettitori', terms: 'Servizio pubblico.' },
+  { id: 'kiwisdr', cat: 'sdr', type: 'receiver', name: 'Mappa KiwiSDR', provider: 'rx.linkfanel.net', url: 'https://rx.linkfanel.net/',
+    desc: 'Ricevitori pubblici 0–30 MHz sparsi per il mondo', terms: 'Ogni ricevitore è di un privato: rispetta i limiti di tempo indicati.' },
+  { id: 'websdr', cat: 'sdr', type: 'receiver', name: 'WebSDR.org', provider: 'websdr.org', url: 'http://websdr.org/',
+    desc: 'Elenco dei ricevitori WebSDR via browser', terms: 'Alcuni ricevitori usano solo HTTP.' },
+  { id: 'receiverbook', cat: 'sdr', type: 'receiver', name: 'Receiverbook', provider: 'receiverbook.de', url: 'https://www.receiverbook.de/',
+    desc: 'Catalogo di ricevitori OpenWebRX con mappa', terms: 'Consultazione gratuita.' },
+  { id: 'twente', cat: 'sw', type: 'receiver', name: 'WebSDR di Twente', provider: 'Università di Twente', url: 'http://websdr.ewi.utwente.nl:8901/',
+    desc: 'Il ricevitore web più noto per le onde corte (0–29 MHz)', terms: 'Solo HTTP: si apre nel browser.' },
+  { id: 'shortwaveinfo', cat: 'sw', type: 'info', name: 'Short-wave.info', provider: 'short-wave.info', url: 'https://www.short-wave.info/',
+    desc: 'Palinsesti delle emittenti in onde corte, per ora e frequenza', terms: 'Consultazione gratuita.' },
+  { id: 'cciss', cat: 'traffic', type: 'info', name: 'CCISS Viaggiare informati', provider: 'Ministero delle infrastrutture', url: 'https://www.cciss.it/',
+    desc: 'Situazione del traffico in Italia in tempo reale', terms: 'Servizio pubblico.' }
+];
+const SOURCE_TYPE = { receiver: ['🎛', 'Ricevitore interattivo'], info: ['ℹ', 'Sito informativo'] };
+function sourceNode(s) {
+  const a = el('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
+  const cat = SPECIALS.find(c => c.id === s.cat);
+  const txt = el('span');
+  txt.append(el('b', null, s.name), el('small', null, s.desc),
+    el('small', 'src-meta', SOURCE_TYPE[s.type][0] + ' ' + SOURCE_TYPE[s.type][1] + ' · ' + s.provider + (/^http:/.test(s.url) ? ' · solo HTTP' : '') + ' · ' + s.terms));
+  a.append(el('span', 'ci', cat ? cat.icon : '↗'), txt, el('i', null, '↗'));
+  a.setAttribute('aria-label', s.name + ', ' + SOURCE_TYPE[s.type][1].toLowerCase() + ', si apre sul sito di ' + s.provider);
+  return a;
+}
+function renderSources() {
+  const box = $('#extLinks');
+  const list = specialCat ? SOURCES.filter(s => s.cat === specialCat.id) : SOURCES;
+  if (!list.length) { box.replaceChildren(el('h2', null, 'Fonti esterne'), el('p', 'note', 'Nessuna fonte esterna in catalogo per questa categoria.')); return; }
+  box.replaceChildren(el('h2', null, specialCat ? 'Fonti esterne · ' + specialCat.name : 'Tutte le fonti esterne'), ...list.map(sourceNode));
+}
 let specialCat = null, specialResults = [], specialLoading = false, specialError = false, specialReq = 0;
 const specialCache = new Map();
 
@@ -2006,14 +2072,14 @@ function buildCats() {
   for (const c of SPECIALS) {
     const b = el('button', 'cat'); b.type = 'button'; b.dataset.id = c.id;
     b.setAttribute('aria-pressed', 'false');
-    b.append(el('span', 'ci', c.icon), el('b', null, c.name), el('small', null, c.desc), el('span', 'cn', ''));
+    b.append(el('span', 'ci', c.icon), el('b', null, c.name), el('small', null, c.desc), el('span', 'cn', c.code));
     b.addEventListener('click', () => openCat(c));
     box.append(b);
   }
 }
 function setCatCount(c, n) {
   const b = $('#cats').querySelector('[data-id="' + c.id + '"] .cn');
-  if (b) b.textContent = n == null ? '' : (n ? nf.format(n) + ' radio' : 'nessuna attiva');
+  if (b) b.textContent = c.code + (n == null ? '' : ' · ' + (n ? '▶ ' + nf.format(n) + ' audio' : 'nessun audio attivo'));
 }
 async function openCat(c, force) {
   specialCat = c;
@@ -2195,10 +2261,10 @@ document.addEventListener('keydown', e => {
 });
 
 /* ════════ navigazione e tema ════════ */
-/* Ogni sezione ha un indirizzo (#esplora, #mappa, #speciali, #preferiti, #recenti):
+/* Ogni sezione ha un indirizzo (#home, #esplora, #mappa, #sala-radio, #podcast, #preferiti, #recenti; #speciali resta valido):
    si può aprire direttamente e il tasto Indietro torna alla sezione precedente. */
-const VIEW_HASH = { explore: 'esplora', map: 'mappa', special: 'speciali', podcast: 'podcast', favs: 'preferiti', recent: 'recenti' };
-const HASH_VIEW = Object.fromEntries(Object.entries(VIEW_HASH).map(([v, h]) => [h, v]));
+const VIEW_HASH = { home: 'home', explore: 'esplora', map: 'mappa', special: 'sala-radio', podcast: 'podcast', favs: 'preferiti', recent: 'recenti' };
+const HASH_VIEW = Object.assign(Object.fromEntries(Object.entries(VIEW_HASH).map(([v, h]) => [h, v])), { speciali: 'special' });
 
 function go(v, opts) {
   opts = opts || {};
@@ -2218,7 +2284,7 @@ window.addEventListener('popstate', () => {
   const open = [...document.querySelectorAll('dialog[open]')].pop();
   if (open) { closeDialog(open, true); return; }
   if (view === 'podcast' && podShow && !(history.state && history.state.pod)) { podShow = null; render(); return; }
-  const v = viewFromHash() || 'explore';
+  const v = viewFromHash() || 'home';
   if (v !== view) go(v, { push: false });
 });
 
@@ -3038,6 +3104,91 @@ audio.addEventListener('timeupdate', () => {
 window.addEventListener('pagehide', () => { if (mode === 'pod') savePodPos(); });
 $('#stPods').addEventListener('click', () => { const st = sheetSt; closeDialog($('#dlgStation')); afterBack(() => podcastsForStation(st)); });
 
+/* ════════ home ════════ */
+/* Ricerca globale, sei scorciatoie (brief §04), ripresa dell'ascolto, ultime ascoltate, preferiti e radio suggerite. */
+let suggested = [], suggestedFor = null;
+const SHORTCUTS = [
+  ['📻', 'Radio', () => go('explore')], ['🌍', 'Mondo', () => go('map')], ['📡', 'Sala radio', () => go('special')],
+  ['♥', 'Preferiti', () => go('favs')], ['🕘', 'Cronologia', () => go('recent')], ['🎲', 'Scoperta', () => discover()]
+];
+function homeCountry() {
+  if (prefs.cc) return prefs.cc;
+  const m = (navigator.language || '').match(/-([A-Z]{2})$/i);
+  return m ? m[1].toUpperCase() : 'IT';
+}
+async function loadSuggested() {
+  const cc = homeCountry();
+  if (suggestedFor === cc) return;
+  suggestedFor = cc;
+  try {
+    const p = { countrycode: cc, hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: 16 };
+    if (prefs.httpsOnly) p.is_https = 'true';
+    const data = await api('stations/search', p, { persist: 6 * 36e5 });
+    suggested = cleanList(Array.isArray(data) ? data : []).filter(s => !isFav(s.stationuuid)).slice(0, 8);
+  } catch (e) { suggested = []; suggestedFor = null; }
+  if (view === 'home') renderHome();
+}
+async function discover() {
+  try {
+    const p = { hidebroken: 'true', order: 'random', limit: 5 };
+    if (prefs.httpsOnly) p.is_https = 'true';
+    const data = await api('stations/search', p, { ttl: 1 });
+    const list = cleanList(Array.isArray(data) ? data : []);
+    if (list[0]) { play(list[0], list); toast('Scoperta: ' + list[0].name + (list[0].country ? ' · ' + countryName(list[0].countrycode, list[0].country) : '')); }
+    else toast('Nessuna radio trovata, riprova.');
+  } catch (e) { toast('Archivio non raggiungibile, riprova tra poco.'); }
+}
+function homeSection(title, more, items) {
+  const head = el('div', 'home-sec');
+  head.append(el('h2', null, title));
+  if (more) { const b = el('button', null, more[0]); b.type = 'button'; b.onclick = more[1]; head.append(b); }
+  const ul = el('ul', 'list'); ul.append(...items);
+  return [head, ul];
+}
+function renderHome() {
+  const box = $('#homeView');
+  const parts = [];
+  const form = el('form', 'search');
+  const field = el('label', 'field');
+  field.innerHTML = '<span class="sr">Cerca radio, città, paese</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const input = el('input'); input.id = 'homeQ'; input.type = 'search'; input.placeholder = 'Cerca radio, città, paese…'; input.setAttribute('enterkeyhint', 'search'); input.autocomplete = 'off';
+  field.append(input); form.append(field);
+  form.addEventListener('submit', e => { e.preventDefault(); homeSearch(input.value); });
+  parts.push(form);
+
+  const grid = el('div', 'home-grid');
+  for (const [icon, label, fn] of SHORTCUTS) { const b = el('button'); b.type = 'button'; b.append(el('span', null, icon), document.createTextNode(label)); b.onclick = fn; grid.append(b); }
+  parts.push(grid);
+
+  // riprendi: puntata a metà o ultima radio, se non si sta già ascoltando
+  if (audio.paused) {
+    const ep = Object.values(podPos).filter(p => p && p.ep && !p.done && p.t > 20).sort((a, b) => b.at - a.at)[0];
+    const st = current;
+    const pick = ep && (!st || ep.at > (store.get('lastAt', 0) || 0)) ? 'ep' : st ? 'st' : null;
+    if (pick) {
+      const b = el('button', 'home-resume'); b.type = 'button';
+      const t = el('span');
+      if (pick === 'ep') { t.append(el('b', null, '▶ Riprendi: ' + ep.ep.title), el('small', null, ep.ep.show + ' · da ' + fmtTime(ep.t))); b.onclick = () => playEpisode(ep.ep); }
+      else { t.append(el('b', null, '▶ Riprendi: ' + st.name), el('small', null, stationLine(st))); b.onclick = () => play(st, queue && queue.length ? queue : [st]); }
+      b.append(pick === 'st' ? logoNode(st) : imgOrLogo(ep.ep.art, ep.ep.show), t);
+      parts.push(b);
+    }
+  }
+  if (recents.length) parts.push(...homeSection('Ultime ascoltate', ['Cronologia →', () => go('recent')], recents.slice(0, 4).map(s => rowNode(s, recents))));
+  if (favs.length) parts.push(...homeSection('Preferiti', ['Tutti →', () => go('favs')], favs.slice(0, 4).map(s => rowNode(s, favs))));
+  const cc = homeCountry();
+  if (suggested.length) parts.push(...homeSection('Suggerite · ' + (flag(cc) + ' ' + countryName(cc, cc)).trim(), ['Altre →', () => { prefs.cc = cc; savePrefs(); $('#country').value = cc; loadRegions(); go('explore'); loadPage(true); }], suggested.map(s => rowNode(s, suggested))));
+  else parts.push(el('p', 'note', suggestedFor ? 'Caricamento delle radio suggerite…' : ''));
+  box.replaceChildren(...parts);
+  loadSuggested();
+}
+function homeSearch(text) {
+  text = (text || '').trim();
+  go('explore');
+  $('#q').value = text; query = text;
+  loadPage(true);
+  if (!text) $('#q').focus();
+}
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
 if (last && last.stationuuid) {
@@ -3046,7 +3197,7 @@ if (last && last.stationuuid) {
   setStatus('paused', 'Ultima ascoltata · ' + stationLine(current));
 }
 buildCats();
-view = viewFromHash() || 'explore';
+view = viewFromHash() || 'home';
 if (!/^#(radio-|importa=)/.test(location.hash)) {
   try { history.replaceState({ view }, '', location.href.split('#')[0] + '#' + VIEW_HASH[view]); } catch (e) { /* ok */ }
 }

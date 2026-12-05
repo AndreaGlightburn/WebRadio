@@ -82,7 +82,7 @@ function play(st, source) {
   mode = 'live'; curEp = null;
   current = st;
   if (source) queue = source;
-  store.set('last', st);
+  store.set('last', st); store.set('lastAt', Date.now());
   showPlayer(st);
   markCurrent();
   queueDraw();

@@ -1,8 +1,8 @@
 /* ════════ navigazione e tema ════════ */
-/* Ogni sezione ha un indirizzo (#esplora, #mappa, #speciali, #preferiti, #recenti):
+/* Ogni sezione ha un indirizzo (#home, #esplora, #mappa, #sala-radio, #podcast, #preferiti, #recenti; #speciali resta valido):
    si può aprire direttamente e il tasto Indietro torna alla sezione precedente. */
-const VIEW_HASH = { explore: 'esplora', map: 'mappa', special: 'speciali', podcast: 'podcast', favs: 'preferiti', recent: 'recenti' };
-const HASH_VIEW = Object.fromEntries(Object.entries(VIEW_HASH).map(([v, h]) => [h, v]));
+const VIEW_HASH = { home: 'home', explore: 'esplora', map: 'mappa', special: 'sala-radio', podcast: 'podcast', favs: 'preferiti', recent: 'recenti' };
+const HASH_VIEW = Object.assign(Object.fromEntries(Object.entries(VIEW_HASH).map(([v, h]) => [h, v])), { speciali: 'special' });
 
 function go(v, opts) {
   opts = opts || {};
@@ -22,7 +22,7 @@ window.addEventListener('popstate', () => {
   const open = [...document.querySelectorAll('dialog[open]')].pop();
   if (open) { closeDialog(open, true); return; }
   if (view === 'podcast' && podShow && !(history.state && history.state.pod)) { podShow = null; render(); return; }
-  const v = viewFromHash() || 'explore';
+  const v = viewFromHash() || 'home';
   if (v !== view) go(v, { push: false });
 });
 

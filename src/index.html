@@ -64,6 +64,7 @@
 </header>
 
 <main class="wrap">
+  <section id="homeView" hidden></section>
   <section id="mapView" hidden>
     <div class="globe-box">
       <canvas id="globe" aria-label="Mappamondo: trascina per ruotare, tocca un punto per cercare le radio vicine"></canvas>
@@ -90,7 +91,7 @@
       <select id="spCountry"><option value="">Tutto il mondo</option></select>
     </div>
     <div class="cats" id="cats"></div>
-    <p class="note">Sono stream inseriti dalla comunità in Radio Browser, quindi la copertura varia. Gli stream di LiveATC e Broadcastify sono esclusi perché i loro termini non ne permettono l'uso in altre app: li trovi tra le fonti esterne qui sotto.</p>
+    <p class="note">Ogni categoria distingue <b>▶ audio nell'app</b> (stream inseriti dalla comunità in Radio Browser, copertura variabile), <b>🎛 ricevitori interattivi</b> e <b>ℹ siti informativi</b>, che si aprono sul sito del fornitore. Gli stream di LiveATC e Broadcastify sono esclusi perché i loro termini non ne permettono l'uso in altre app. Ascoltare online non rende lecito intercettare o diffondere comunicazioni non destinate al pubblico.</p>
   </section>
   <div class="view-head">
     <h2 id="viewTitle">Esplora</h2>
@@ -108,14 +109,7 @@
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
   <section id="podView" hidden></section>
-  <section class="ext" id="extLinks" hidden>
-    <h2>Fonti esterne</h2>
-    <a href="https://www.liveatc.net/" target="_blank" rel="noopener"><span class="ci">✈️</span><span><b>LiveATC.net</b><small>Torri di controllo e centri radar di tutto il mondo</small></span><i>↗</i></a>
-    <a href="https://www.broadcastify.com/listen/" target="_blank" rel="noopener"><span class="ci">🚨</span><span><b>Broadcastify</b><small>Migliaia di scanner USA: polizia, pompieri, soccorso</small></span><i>↗</i></a>
-    <a href="https://openmhz.com/" target="_blank" rel="noopener"><span class="ci">📡</span><span><b>OpenMHz</b><small>Chiamate dei sistemi radio trunked USA, anche in riascolto</small></span><i>↗</i></a>
-    <a href="http://websdr.org/" target="_blank" rel="noopener"><span class="ci">🎛️</span><span><b>WebSDR</b><small>Ricevitori SDR via web: scegli tu frequenza e modo</small></span><i>↗</i></a>
-    <a href="https://rx.linkfanel.net/" target="_blank" rel="noopener"><span class="ci">🗺️</span><span><b>Mappa KiwiSDR</b><small>Ricevitori pubblici 0–30 MHz sparsi per il mondo</small></span><i>↗</i></a>
-  </section>
+  <section class="ext" id="extLinks" hidden></section>
 </main>
 
 <section class="player" id="player" hidden aria-label="Riproduzione">
@@ -146,23 +140,23 @@
 
 <nav class="tabs" aria-label="Sezioni">
   <div class="wrap">
-    <button class="tab" data-view="explore" aria-current="page">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Esplora
+    <button class="tab" data-view="home">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home
+    </button>
+    <button class="tab" data-view="explore">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Radio
     </button>
     <button class="tab" data-view="map">
-      <svg viewBox="0 0 24 24"><path d="M12 21s-7-5.8-7-11.5a7 7 0 0 1 14 0C19 15.2 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mappa
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Mondo
     </button>
     <button class="tab" data-view="special">
-      <svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>Speciali
+      <svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>Sala radio
     </button>
     <button class="tab" data-view="podcast">
       <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Podcast
     </button>
     <button class="tab" data-view="favs">
       <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Preferiti
-    </button>
-    <button class="tab" data-view="recent">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recenti
     </button>
   </div>
 </nav>

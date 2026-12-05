@@ -127,7 +127,7 @@ def test(fn): TESTS.append(fn); return fn
 class Ctx:
     def __init__(self, browser, api): self.browser, self.api = browser, api
 
-async def open_app(browser, api, width=400, height=820, prefs=None, android=True, storage=None):
+async def open_app(browser, api, width=400, height=820, prefs=None, android=True, storage=None, hash='esplora'):
     ua = ('Mozilla/5.0 (Linux; Android 14; SM-S926B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Mobile Safari/537.36'
           if android else None)
     ctx = await browser.new_context(ignore_https_errors=True, viewport={'width': width, 'height': height},
@@ -141,7 +141,7 @@ async def open_app(browser, api, width=400, height=820, prefs=None, android=True
     for k, v in (storage or {}).items(): init[k] = json.dumps(v)
     if init:
         await page.add_init_script('for (const [k,v] of Object.entries(%s)) localStorage.setItem(k,v);' % json.dumps(init))
-    await page.goto(BASE + 'index.html')
+    await page.goto(BASE + 'index.html' + ('#' + hash if hash else ''))
     await page.wait_for_timeout(600)
     return ctx, page, errors
 
@@ -184,7 +184,7 @@ async def ultima_riga_sopra_il_player(b, api):
 async def larghezze_senza_scorrimento_orizzontale(b, api):
     for w in (320, 360, 768, 1280):
         ctx, pg, err = await open_app(b, api, width=w)
-        for tab in ('explore', 'map', 'special', 'favs'):
+        for tab in ('home', 'explore', 'map', 'special', 'podcast', 'favs'):
             await pg.click(f'.tab[data-view="{tab}"]'); await pg.wait_for_timeout(200)
             over = await pg.evaluate('document.documentElement.scrollWidth - innerWidth')
             ok(over <= 0, f'{w}px, sezione {tab}: {over}px di scorrimento orizzontale')
@@ -423,8 +423,8 @@ async def service_worker_cache_isolate_e_avvio_offline(b, api):
 
 @test
 async def tema_e_tasto_indietro(b, api):
-    ctx, pg, err = await open_app(b, api)
-    ok(pg.url.endswith('#esplora'), f'indirizzo iniziale: {pg.url}')
+    ctx, pg, err = await open_app(b, api, hash=None)
+    ok(pg.url.endswith('#home'), f'indirizzo iniziale: {pg.url}')
     await pg.click('.tab[data-view="map"]'); await pg.wait_for_timeout(300)
     await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(300)
     ok(pg.url.endswith('#preferiti'), f'indirizzo: {pg.url}')
@@ -437,7 +437,7 @@ async def tema_e_tasto_indietro(b, api):
     # chiusura con il pulsante: la cronologia non deve restare sporca
     await pg.click('#btnInfo'); await pg.wait_for_timeout(200); await pg.click('#dlgInfoClose'); await pg.wait_for_timeout(300)
     await pg.go_back(); await pg.wait_for_timeout(300)
-    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'explore', 'dopo Chiudi + Indietro non si è tornati a Esplora')
+    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'home', 'dopo Chiudi + Indietro non si è tornati alla Home')
     # tema notte, mantenuto alla riapertura
     await pg.click('#btnInfo'); await pg.check('#themeSeg input[value="night"]'); await pg.wait_for_timeout(200)
     ok(await pg.evaluate("document.documentElement.dataset.theme") == 'night', 'tema notte non applicato')
@@ -478,7 +478,7 @@ async def link_diretto_apre_la_scheda(b, api):
         await pg.goto(BASE + 'index.html#radio-' + uid); await pg.wait_for_timeout(1200)
         ok(await pg.locator('#dlgStation[open]').count() == 1, 'scheda non aperta dal link')
         ok(await pg.locator('#stName').inner_text() == 'Radio Dal Link', 'radio sbagliata')
-        ok(pg.url.endswith('#esplora'), f'indirizzo dopo apertura: {pg.url}')
+        ok(pg.url.endswith('#home'), f'indirizzo dopo apertura: {pg.url}')
         ok(not err, f'errori JavaScript: {err}')
         await ctx.close()
     finally:
@@ -673,6 +673,40 @@ async def condividi_app_da_info(b, api):
     ok(await pg.evaluate('navigator.clipboard.readText()') == link, 'link non copiato')
     await pg.screenshot(path=os.path.join(OUT, 'info.png'))
     ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def home_scorciatoie_ricerca_e_suggerite(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:5]
+    ctx, pg, err = await open_app(b, api, hash='home', storage={'etere.v1.recents': [GOOD]})
+    ok(await pg.locator('.home-grid button').count() == 6, 'scorciatoie mancanti')
+    await pg.wait_for_selector('#homeView .home-sec h2:has-text("Suggerite")', timeout=8000)
+    txt = await pg.locator('#homeView').inner_text()
+    ok('ULTIME ASCOLTATE' in txt.upper(), f'ultime ascoltate assenti: {txt[:200]} {err}')
+    # la ricerca porta in Radio con il testo
+    await pg.fill('#homeQ', 'jazz'); await pg.press('#homeQ', 'Enter'); await pg.wait_for_timeout(600)
+    ok(pg.url.endswith('#esplora'), f'ricerca non porta a Radio: {pg.url}')
+    ok(await pg.input_value('#q') == 'jazz', 'testo della ricerca perso')
+    ok(any(c[2].get('name') == 'jazz' for c in api.calls), 'ricerca non inviata')
+    # Cronologia: la sezione Recenti accende la scheda Home
+    await pg.click('.tab[data-view="home"]'); await pg.wait_for_timeout(200)
+    await pg.locator('.home-grid button', has_text='Cronologia').click(); await pg.wait_for_timeout(200)
+    ok(pg.url.endswith('#recenti'), 'Cronologia non apre i recenti')
+    ok(await pg.evaluate("document.querySelector('.tab[aria-current]').dataset.view") == 'home', 'scheda attiva errata in Cronologia')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def sala_radio_fonti_per_categoria(b, api):
+    ctx, pg, err = await open_app(b, api, hash='speciali')
+    ok(pg.url.endswith('#sala-radio') or pg.url.endswith('#speciali'), f'vecchio indirizzo non accettato: {pg.url}')
+    ok(await pg.locator('#cats .cat').count() == 8, 'servono 8 categorie')
+    await pg.locator('#cats .cat', has_text='Ricevitori SDR').click(); await pg.wait_for_timeout(500)
+    links = await pg.locator('#extLinks a').all_inner_texts()
+    ok(len(links) == 3 and all('Ricevitore interattivo' in t for t in links), f'fonti SDR: {links}')
+    targets = [await a.get_attribute('target') for a in await pg.locator('#extLinks a').all()]
+    ok(all(t == '_blank' for t in targets), 'fonte esterna non apre il sito')
+    ok(not err, f'errori js: {err}')
     await ctx.close()
 
 @test
