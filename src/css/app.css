@@ -436,3 +436,6 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
 .dx-info b{display:block}
 .dx-info span{font-size:13px;color:var(--dim)}
 .dx-result .row{flex-basis:100%;margin:0}
+.dk-on{display:none;font-style:normal;font:700 11px var(--mono);margin-left:4px}
+.dk-small[aria-pressed="true"] .dk-on{display:inline}
+.dk-hint{margin:0;color:#8d7d66;font-size:12px}

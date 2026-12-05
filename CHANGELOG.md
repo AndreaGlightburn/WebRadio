@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1 — 2026-12-05 · radio da tavolo
+- Memorie dalla radio da tavolo: tocco su una memoria vuota = salva la radio in ascolto («+ Memorizza»); pressione lunga su una piena = la sostituisce. Riga di aiuto sotto le memorie.
+- «☀» mostra «ON» quando lo schermo è tenuto acceso.
+- Cache `webradio-1.8.1`. 50/50 test.
+
 ## 1.8 — 2026-12-05 · P2/P3: consumo dati, Scoperta DX, statistiche
 - **Consumo dati (P2-07)**: stima «≈ MB/ora» (kbps × 0,45, MB decimali, senza overhead di rete) nella scheda della radio e nel player grande; nessuna stima se il bitrate non è indicato. In ⓘ «bitrate massimo» (64/96/128 kbps), sempre o solo su rete mobile (dove il browser la riconosce): vale per Radio, Mondo, Sala radio, Suggerite e Scoperta.
 - **Scoperta DX (P3-01)**: «Scoperta» in Home apre un pannello: ambito Mondo / Continente / Paese / Lingua / Genere; per mondo e continente si estrae prima il paese; niente ripetizioni (ultime 300 scoperte e le ascoltate di recente); «Escludi i paesi che ho già ascoltato»; salva nei preferiti, mostra sul mappamondo, «Un'altra».

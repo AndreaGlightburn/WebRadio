@@ -4,7 +4,7 @@
    Tastiera/telecomando: ←/→ radio precedente/successiva, tasti multimediali, 1–6 memorie; Tab per spostarsi tra i tasti.
    Lo schermo resta acceso solo se lo chiedi (Screen Wake Lock), e si rilascia all'uscita. */
 let deskBank = prefs.deskBank && BANK_KEYS.includes(prefs.deskBank) ? prefs.deskBank : 'A';
-let deskClock = 0, wakeLock = null, wantWake = false;
+let deskClock = 0, wakeLock = null, wantWake = false, deskFor = null;
 function openDesk() {
   const d = $('#dlgDesk');
   d.dataset.v = prefs.desk || 'tavolo';
@@ -32,12 +32,23 @@ function buildDeskBanks() {
   box.replaceChildren(...banks[deskBank].map((s, i) => {
     const b = el('button', 'dk-slot' + (s && current && s.stationuuid === current.stationuuid ? ' on' : ''));
     b.type = 'button';
-    b.append(el('b', null, String(i + 1)), el('span', null, s ? s.name : '—'));
-    b.disabled = !s;
-    b.setAttribute('aria-label', 'Memoria ' + (i + 1) + (s ? ': ' + s.name : ', vuota'));
-    if (s) b.onclick = () => deskSlot(i);
+    b.append(el('b', null, String(i + 1)), el('span', null, s ? s.name : (current ? '+ Memorizza' : '—')));
+    b.disabled = !s && !current;
+    b.setAttribute('aria-label', 'Memoria ' + (i + 1) + (s ? ': ' + s.name + '. Tieni premuto per sostituirla con la radio in ascolto' : current ? ', vuota: tocca per memorizzare ' + current.name : ', vuota'));
+    // tocco: ascolta (o memorizza se vuota); pressione lunga: sostituisce con la radio in ascolto
+    let hold = 0, held = false;
+    b.addEventListener('pointerdown', () => { held = false; clearTimeout(hold); if (s && current) hold = setTimeout(() => { held = true; deskStore(i); }, 650); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => clearTimeout(hold)));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.onclick = () => { if (held) return; if (s) deskSlot(i); else deskStore(i); };
     return b;
   }));
+}
+function deskStore(i) {
+  if (!current || mode !== 'live') return toast('Sintonizza prima una radio da memorizzare.');
+  storeInBank(current, deskBank, i);
+  if (navigator.vibrate) navigator.vibrate(30);
+  buildDeskBanks(); updateDesk();
 }
 function deskSlot(i) {
   const s = banks[deskBank][i];
@@ -46,6 +57,8 @@ function deskSlot(i) {
 function updateDesk() {
   const d = $('#dlgDesk');
   if (!d || !d.open) return;
+  const cid = current ? current.stationuuid : '';
+  if (cid !== deskFor) { deskFor = cid; buildDeskBanks(); }   // le memorie vuote diventano «+ Memorizza» appena c'è una radio
   const name = mode === 'pod' && curEp ? curEp.title : current ? current.name : 'Nessuna radio';
   $('#dkName').textContent = name;
   $('#dkStatus').textContent = $('#pStatus').textContent;

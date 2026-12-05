@@ -973,6 +973,10 @@ async def radio_da_tavolo(b, api):
     await pg.keyboard.press('1'); await pg.wait_for_timeout(1200)
     ok(await pg.locator('#dkName').inner_text() == 'Radio Che Suona', 'tasto 1 non sintonizza la memoria')
     ok('on' in (await pg.locator('.dk-slot').first.get_attribute('class')), 'memoria attiva non evidenziata')
+    # memoria vuota: un tocco salva la radio in ascolto
+    await pg.locator('.dk-slot').nth(2).click(); await pg.wait_for_timeout(200)
+    ok('Radio Che Suona' in await pg.locator('.dk-slot').nth(2).inner_text(), 'tocco su memoria vuota non memorizza')
+    ok(json.loads(await pg.evaluate("localStorage.getItem('etere.v1.banks')"))['A'][2]['stationuuid'] == 'ok1', 'memoria non salvata')
     await pg.locator('.dk-var button', has_text='Comodino').click()
     ok(await pg.evaluate("document.querySelector('#dlgDesk').dataset.v") == 'comodino', 'stile comodino non applicato')
     ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.prefs')).desk") == 'comodino', 'stile non ricordato')
