@@ -2,9 +2,33 @@
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const NS = 'etere.v1.';
+/* Archivio locale. Un dato illeggibile (JSON rovinato) non blocca l'app: si usa il valore predefinito e
+   il testo originale viene messo da parte in «<chiave>.illeggibile», così non va perso alla prima scrittura.
+   arr/obj garantiscono anche il tipo (un elenco resta un elenco). set restituisce false se lo spazio è pieno. */
+let storeFull = false;
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(NS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* spazio pieno o storage negato */ } }
+  get(k, d) {
+    let v = null;
+    try { v = localStorage.getItem(NS + k); } catch (e) { return d; }   // storage negato (es. navigazione privata rigida)
+    if (v == null) return d;
+    try { return JSON.parse(v); } catch (e) {
+      try { if (localStorage.getItem(NS + k + '.illeggibile') == null) localStorage.setItem(NS + k + '.illeggibile', v); } catch (e2) { /* niente spazio */ }
+      return d;
+    }
+  },
+  arr(k) { const v = store.get(k, []); return Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []; },
+  obj(k) { const v = store.get(k, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; },
+  set(k, v) {
+    try { localStorage.setItem(NS + k, JSON.stringify(v)); storeFull = false; return true; }
+    catch (e) {
+      // spazio pieno: si libera la cache dei dati dell'archivio radio (si riscarica) e si riprova una volta
+      try { Object.keys(localStorage).filter(x => x.startsWith(NS + 'cache:')).forEach(x => localStorage.removeItem(x)); localStorage.setItem(NS + k, JSON.stringify(v)); return true; }
+      catch (e2) {
+        if (!storeFull && typeof toast === 'function') setTimeout(() => toast('Memoria del browser piena: le ultime modifiche potrebbero non essere salvate.'), 0);
+        storeFull = true; return false;
+      }
+    }
+  }
 };
 const nf = new Intl.NumberFormat('it-IT');
 let regionNames = null;
@@ -98,9 +122,10 @@ function cleanList(arr, seenSet, groups) {
 }
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, action) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+  if (action) { const b = el('button', 'toast-act', action[0]); b.type = 'button'; b.onclick = () => { t.classList.remove('show'); action[1](); }; t.append(' ', b); }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), action ? 12000 : 3800);
 }
 /* finestre: ognuna aggiunge un passo alla cronologia, così il tasto Indietro la chiude invece di uscire */
 function openDialog(d) {

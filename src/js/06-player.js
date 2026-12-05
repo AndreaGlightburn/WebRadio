@@ -7,9 +7,10 @@ let mode = 'live', curEp = null;   // 'live' = diretta radio, 'pod' = puntata di
 /* Sessione d'ascolto (T03/T06): una per ogni avvio di una radio.
    played: l'audio è partito almeno una volta → da lì in poi le interruzioni si gestiscono con la riconnessione;
    counted: ascolto già registrato (recenti + clic all'archivio) — una volta sola, al primo audio reale. */
-let sess = null, retryTimer = null, watchdog = null, waitingOnline = false, lastReset = 0;
+let sess = null, retryTimer = null, watchdog = null, connectTimer = null, waitingOnline = false, lastReset = 0;
 const RETRY_MS = [1000, 2000, 4000, 8000, 16000, 30000];   // attese tra i tentativi (con variazione casuale ±30%)
 const STALL_MS = 15000;                                    // audio fermo senza errori per questo tempo → riconnessione
+const CONNECT_MS = 12000;                                  // un indirizzo che non dà audio entro questo tempo → si passa al successivo
 const PLAY_ICON = '<path d="M8 5v14l11-7z"/>', PAUSE_ICON = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
 
 /* hls.js è servito dallo stesso sito (vendor/), caricato solo al primo flusso HLS; il CDN resta come riserva */
@@ -105,6 +106,7 @@ function countListen() {
 
 function clearTimers() {
   clearTimeout(retryTimer); retryTimer = null;
+  clearTimeout(connectTimer); connectTimer = null;
   clearInterval(watchdog); watchdog = null;
   waitingOnline = false;
 }
@@ -176,6 +178,12 @@ async function attempt(token) {
     return nextCandidate(token);
   }
   const isHls = current.hls || /\.m3u8(\?|$)/i.test(url);
+  clearTimeout(connectTimer);
+  connectTimer = setTimeout(() => {
+    if (token !== playToken || !wantPlaying || !sess || !audio.paused && audio.currentTime > 0) return;
+    lastReset = Date.now(); audio.pause(); resetAudio();
+    if (sess.played) connectionLost(); else nextCandidate(token);
+  }, CONNECT_MS);
   try {
     if (isHls && !audio.canPlayType('application/vnd.apple.mpegurl')) {
       const Hls = await loadHls();
@@ -215,17 +223,21 @@ function failed(token, msg) {
     const url = plain || [current.url, current.url_resolved].map(safeUrl).find(Boolean);
     if (url) {
       extFail = { id: current.stationuuid, url, insecure };
+      setNoPlay(current, true);
+      document.querySelectorAll('.st[data-id="' + CSS.escape(current.stationuuid) + '"]').forEach(li => addPodRow(li, current));
       if (!insecure) setStatus('error', 'Non parte qui: tocca il nome per aprirla in VLC o nel browser');
       showHttpDialog(current, url, insecure);
     }
   }
 }
+let httpSt = null;   // radio della finestra «non parte»: serve al pulsante dei podcast
 function showHttpDialog(st, url, insecure) {
   $('#dlgHttpT').textContent = insecure ? 'Radio con collegamento non protetto' : 'Questa radio non parte nell\'app';
   $('#httpWhy').textContent = insecure
     ? ' trasmette solo in http. I browser bloccano questo tipo di audio dentro le app web sicure come questa, quindi qui non può suonare.'
     : ' non è partita: il server non risponde al browser o usa un formato che il browser non legge. Spesso un lettore esterno la riproduce lo stesso.';
   $('#httpName').textContent = st.name;
+  httpSt = st;
   $('#httpUrl').textContent = url;
   $('#httpOpen').href = url;
   const android = /Android/i.test(navigator.userAgent);
@@ -262,7 +274,8 @@ audio.addEventListener('playing', () => {
   if (mode === 'pod') return podEvent('playing');
   if (!current || !wantPlaying || !sess) return;
   sess.played = true; sess.retries = 0;
-  clearTimeout(retryTimer); retryTimer = null; waitingOnline = false;
+  setNoPlay(current, false);
+  clearTimeout(retryTimer); retryTimer = null; clearTimeout(connectTimer); connectTimer = null; waitingOnline = false;
   setStatus('playing', 'In onda · ' + stationLine(current));
   countListen();
   startWatchdog();

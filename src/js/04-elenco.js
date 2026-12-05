@@ -20,6 +20,15 @@ function logoNode(st) {
   return box;
 }
 
+/* radio solo http (o appena fallita): qui non suona, ma spesso l'emittente ha podcast ascoltabili nell'app */
+function addPodRow(li, st) {
+  if (li.querySelector('.pod-row')) return;
+  const row = el('div', 'pod-row');
+  const pod = el('button', 'pod-link', '🎙 Podcast di questa radio');
+  pod.type = 'button';
+  pod.addEventListener('click', () => podcastsForStation(st));
+  row.append(pod); li.classList.add('has-pod'); li.append(row);
+}
 function rowNode(st, source) {
   const li = el('li', 'st' + (current && current.stationuuid === st.stationuuid ? ' on' : ''));
   li.dataset.id = st.stationuuid;
@@ -37,8 +46,10 @@ function rowNode(st, source) {
   // colonna tecnica: tocco → scheda della stazione
   const tech = el('button', 'tech st-info');
   tech.type = 'button';
-  tech.setAttribute('aria-label', 'Dettagli di ' + st.name);
+  tech.setAttribute('aria-label', 'Dettagli di ' + st.name + (httpOnly(st) || failsHere(st) ? ' (qui non parte: serve VLC o il sito)' : ''));
   if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
+  tech.append(el('span', 'ext-tag', '↗ VLC'), el('br', 'ext-br'));
+  if (failsHere(st) || httpOnly(st)) tech.classList.add('ext');
   tech.append(el('span', null, st.custom ? 'MIO' : st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
   if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
   tech.append(el('span', 'more', 'ⓘ'));
@@ -56,6 +67,7 @@ function rowNode(st, source) {
   fav.addEventListener('click', () => { toggleFav(st); sync(); if (view === 'favs') render(); });
 
   li.append(main, tech, fav);
+  if (!st.custom && (httpOnly(st) || failsHere(st) || (extFail && extFail.id === st.stationuuid))) addPodRow(li, st);
   return li;
 }
 

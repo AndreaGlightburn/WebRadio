@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.1 — 2026-12-05 · Correzioni P0/P1 (piano «Etere_TODO_Claude»)
+- **Service worker**: in cache solo risposte 200 complete; nessuna pagina HTML restituita al posto di immagini, script o dati; audio e richieste parziali (Range) mai in cache; la pagina dell'app è salvata solo per le navigazioni sull'app stessa. Le cache delle altre app sullo stesso dominio restano intatte (verificato con cache sentinella).
+- **Aggiornamenti**: la nuova versione si attiva senza interrompere l'ascolto; se non stai ascoltando compare «Aggiorna».
+- **Dati locali**: JSON rovinato o di tipo sbagliato non blocca più l'avvio; il testo originale resta in `<chiave>.illeggibile`. Con memoria piena si libera la cache dell'archivio e, se non basta, compare un avviso.
+- **Player**: tempo massimo di 12 s per ogni indirizzo che non dà audio (prima poteva restare su «Sintonia in corso» per sempre); con più schede aperte suona solo l'ultima avviata.
+- **Timer**: scadenza assoluta controllata anche al ritorno in primo piano.
+- **Mini player sotto 420 px**: precedente e successiva restano sempre (prima sparivano); «Che brano è?» e timer sono nel player grande. Tasti da 44 px.
+- **Contrasto WCAG AA** nei temi chiaro, scuro e notte: testi secondari e ambra del tema chiaro. Audit axe-core 4.14: 0 violazioni su 6 sezioni + player grande + scheda.
+- **Radio che non partono**: nell'elenco il segno «↗ VLC» (radio solo http o già fallite qui; ricordato 14 giorni su questo dispositivo, tolto appena la radio suona) e «🎙 Podcast di questa radio»; lo stesso pulsante nella finestra «Questa radio non parte».
+- 9 test nuovi, 47/47 superati. Cache `webradio-1.7.1`. Nuove chiavi: `noPlay`. Rollback: commit `ba350f1` (1.7).
+
 ## 1.7 — 2026-12-05 · Fase 2b (esperienza)
 
 **Navigazione**

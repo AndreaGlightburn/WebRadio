@@ -17,7 +17,7 @@
 <style>
 :root{
   --bg:#16120e; --bg2:#1e1914; --panel:#251f18; --line:#3a3026;
-  --ink:#f4ead9; --dim:#b3a48e; --faint:#7d705e;
+  --ink:#f4ead9; --dim:#b3a48e; --faint:#9a8c76;
   --amber:#ffb14a; --amber-ink:#2a1a04; --glow:rgba(255,177,74,.16);
   --red:#ff6b57; --ok:#8fd694;
   --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
@@ -28,21 +28,21 @@
 /* tema: automatico (segue il telefono), chiaro, scuro, notte (rosso, per non abbagliare al buio) */
 :root[data-theme="light"]{
   --bg:#f6efe3; --bg2:#efe6d6; --panel:#fffaf0; --line:#dccfb8;
-  --ink:#241b10; --dim:#6b5d49; --faint:#9a8b74;
-  --amber:#b9650a; --amber-ink:#fff8ec; --glow:rgba(185,101,10,.12);
+  --ink:#241b10; --dim:#5f523f; --faint:#6e604a;
+  --amber:#954f04; --amber-ink:#fff8ec; --glow:rgba(149,79,4,.12);
   --red:#c0392b; --ok:#2e7d32;
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme]){
     --bg:#f6efe3; --bg2:#efe6d6; --panel:#fffaf0; --line:#dccfb8;
-    --ink:#241b10; --dim:#6b5d49; --faint:#9a8b74;
-    --amber:#b9650a; --amber-ink:#fff8ec; --glow:rgba(185,101,10,.12);
+    --ink:#241b10; --dim:#5f523f; --faint:#6e604a;
+    --amber:#954f04; --amber-ink:#fff8ec; --glow:rgba(149,79,4,.12);
     --red:#c0392b; --ok:#2e7d32;
   }
 }
 :root[data-theme="night"]{
   --bg:#080202; --bg2:#100404; --panel:#170606; --line:#3a1010;
-  --ink:#ff6b5e; --dim:#c4483d; --faint:#7d2a22;
+  --ink:#ff6b5e; --dim:#d85a4e; --faint:#ce5346;
   --amber:#ff3b2f; --amber-ink:#150000; --glow:rgba(255,59,47,.2);
   --red:#ff3b2f; --ok:#ff8a70;
 }
@@ -145,7 +145,7 @@ ul.list{list-style:none;margin:0;padding:0}
 .p-btn{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
 .p-btn svg{width:24px;height:24px;fill:currentColor}
 .p-btn.main{background:var(--amber);color:var(--amber-ink);width:48px;height:48px}
-.p-btn.sm{width:38px}
+.p-btn.sm{width:44px}
 .p-btn.sm svg{width:20px;height:20px}
 .p-btn.active{color:var(--amber)}
 .eq{flex:none;display:flex;align-items:flex-end;gap:2px;width:18px;height:18px}
@@ -157,7 +157,8 @@ ul.list{list-style:none;margin:0;padding:0}
 @keyframes eq{0%,100%{height:20%}50%{height:100%}}
 .vol{display:none;width:90px;accent-color:var(--amber)}
 @media (min-width:600px){.vol{display:block}}
-@media (max-width:419px){.p-btn.sm.nav{display:none}}
+/* schermi stretti: precedente/successiva restano sempre; «Che brano è?» e timer si trovano nel player grande */
+@media (max-width:419px){#pSong,#pSleep{display:none}.p-btn.sm{width:40px}}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--dim)}
 .steps li{margin:4px 0}
 .steps b{color:var(--ink)}
@@ -423,6 +424,18 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
   .dk-slot{min-height:46px}
 }
 @media (prefers-reduced-motion:reduce){.dk-dial i{transition:none}}
+.toast-act{pointer-events:auto;margin-left:8px;background:var(--amber);color:var(--amber-ink);border:0;border-radius:8px;padding:4px 10px;font-weight:600}
+.st.has-pod{flex-wrap:wrap}
+.st.has-pod .st-main{padding-bottom:4px}
+.pod-row{flex-basis:100%;padding:0 0 10px 58px}
+.pod-link{display:inline-flex;align-items:center;padding:3px 10px;min-height:28px;border:1px solid var(--amber);border-radius:14px;
+  background:none;color:var(--amber);font-size:13px;font-weight:600}
+.http-pod{margin-top:4px}
+/* radio che qui non partono: segno «↗ VLC» nella colonna tecnica */
+.tech .ext-tag{display:none;color:var(--amber);font-weight:700}
+.tech.ext .ext-tag{display:inline}
+.tech .ext-br{display:none}
+.tech.ext .ext-br{display:inline}
 </style>
 </head>
 <body>
@@ -643,7 +656,7 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.7 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.7.1 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>
@@ -784,6 +797,7 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
     <button class="btn small" id="httpCopy" type="button">Copia indirizzo</button>
   </div>
   <p id="httpUrl" style="word-break:break-all;font:12px var(--mono)"></p>
+  <p class="http-pod">Oppure, dentro l'app: <button class="btn small" id="httpPods" type="button">🎙 Podcast di questa radio</button></p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgHttpClose">Chiudi</button>
   </div>
@@ -817,9 +831,33 @@ var G=(()=>{var qt=Object.defineProperty;var Or=Object.getOwnPropertyDescriptor;
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const NS = 'etere.v1.';
+/* Archivio locale. Un dato illeggibile (JSON rovinato) non blocca l'app: si usa il valore predefinito e
+   il testo originale viene messo da parte in «<chiave>.illeggibile», così non va perso alla prima scrittura.
+   arr/obj garantiscono anche il tipo (un elenco resta un elenco). set restituisce false se lo spazio è pieno. */
+let storeFull = false;
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(NS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* spazio pieno o storage negato */ } }
+  get(k, d) {
+    let v = null;
+    try { v = localStorage.getItem(NS + k); } catch (e) { return d; }   // storage negato (es. navigazione privata rigida)
+    if (v == null) return d;
+    try { return JSON.parse(v); } catch (e) {
+      try { if (localStorage.getItem(NS + k + '.illeggibile') == null) localStorage.setItem(NS + k + '.illeggibile', v); } catch (e2) { /* niente spazio */ }
+      return d;
+    }
+  },
+  arr(k) { const v = store.get(k, []); return Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []; },
+  obj(k) { const v = store.get(k, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; },
+  set(k, v) {
+    try { localStorage.setItem(NS + k, JSON.stringify(v)); storeFull = false; return true; }
+    catch (e) {
+      // spazio pieno: si libera la cache dei dati dell'archivio radio (si riscarica) e si riprova una volta
+      try { Object.keys(localStorage).filter(x => x.startsWith(NS + 'cache:')).forEach(x => localStorage.removeItem(x)); localStorage.setItem(NS + k, JSON.stringify(v)); return true; }
+      catch (e2) {
+        if (!storeFull && typeof toast === 'function') setTimeout(() => toast('Memoria del browser piena: le ultime modifiche potrebbero non essere salvate.'), 0);
+        storeFull = true; return false;
+      }
+    }
+  }
 };
 const nf = new Intl.NumberFormat('it-IT');
 let regionNames = null;
@@ -913,9 +951,10 @@ function cleanList(arr, seenSet, groups) {
 }
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, action) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+  if (action) { const b = el('button', 'toast-act', action[0]); b.type = 'button'; b.onclick = () => { t.classList.remove('show'); action[1](); }; t.append(' ', b); }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), action ? 12000 : 3800);
 }
 /* finestre: ognuna aggiunge un passo alla cronologia, così il tasto Indietro la chiude invece di uscire */
 function openDialog(d) {
@@ -1044,14 +1083,26 @@ async function api(path, params, opts) {
 /* ════════ stato ════════ */
 const PAGE = 60;
 const prefs = Object.assign({ cc: '', tag: '', order: 'clickcount', vol: 1,
-  httpsOnly: location.protocol === 'https:' }, store.get('prefs', {}));
-let favs = store.get('favs', []).map(slim);
-let recents = store.get('recents', []).map(slim);
+  httpsOnly: location.protocol === 'https:' }, store.obj('prefs'));
+let favs = store.arr('favs').map(slim).filter(s => s.stationuuid);
+let recents = store.arr('recents').map(slim).filter(s => s.stationuuid);
 let view = 'explore';
 let query = '';
 let results = [], seen = new Set(), offset = 0, done = false, loading = false, reqId = 0;
 let current = null, queue = [];
 let widened = false;   // ricerca per nome allargata a tutto il mondo
+/* Radio che qui non sono partite (serve VLC o il sito): segno solo su questo dispositivo, valido 14 giorni,
+   tolto appena la radio suona nell'app. Non è un giudizio dell'archivio: al tocco si riprova sempre. */
+const NOPLAY_DAYS = 14;
+let noPlay = store.obj('noPlay');
+for (const k of Object.keys(noPlay)) if (!(Date.now() - noPlay[k] < NOPLAY_DAYS * 864e5)) delete noPlay[k];
+const failsHere = st => !!(st && noPlay[st.stationuuid]);
+function setNoPlay(st, on) {
+  if (!st || st.custom || !!noPlay[st.stationuuid] === on) return;
+  if (on) noPlay[st.stationuuid] = Date.now(); else delete noPlay[st.stationuuid];
+  store.set('noPlay', noPlay);
+  document.querySelectorAll('.st[data-id="' + CSS.escape(st.stationuuid) + '"] .tech').forEach(t => t.classList.toggle('ext', on));
+}
 let extFail = null;   // radio appena fallita: { id, url, insecure } per proporre un lettore esterno
 
 const savePrefs = () => store.set('prefs', prefs);
@@ -1079,6 +1130,15 @@ function logoNode(st) {
   return box;
 }
 
+/* radio solo http (o appena fallita): qui non suona, ma spesso l'emittente ha podcast ascoltabili nell'app */
+function addPodRow(li, st) {
+  if (li.querySelector('.pod-row')) return;
+  const row = el('div', 'pod-row');
+  const pod = el('button', 'pod-link', '🎙 Podcast di questa radio');
+  pod.type = 'button';
+  pod.addEventListener('click', () => podcastsForStation(st));
+  row.append(pod); li.classList.add('has-pod'); li.append(row);
+}
 function rowNode(st, source) {
   const li = el('li', 'st' + (current && current.stationuuid === st.stationuuid ? ' on' : ''));
   li.dataset.id = st.stationuuid;
@@ -1096,8 +1156,10 @@ function rowNode(st, source) {
   // colonna tecnica: tocco → scheda della stazione
   const tech = el('button', 'tech st-info');
   tech.type = 'button';
-  tech.setAttribute('aria-label', 'Dettagli di ' + st.name);
+  tech.setAttribute('aria-label', 'Dettagli di ' + st.name + (httpOnly(st) || failsHere(st) ? ' (qui non parte: serve VLC o il sito)' : ''));
   if (httpOnly(st)) tech.append(el('span', 'warn', 'HTTP'), document.createElement('br'));
+  tech.append(el('span', 'ext-tag', '↗ VLC'), el('br', 'ext-br'));
+  if (failsHere(st) || httpOnly(st)) tech.classList.add('ext');
   tech.append(el('span', null, st.custom ? 'MIO' : st.hls ? 'HLS' : (st.codec || '').toUpperCase() || '—'));
   if (st.bitrate) { tech.append(document.createElement('br')); tech.append(el('span', null, st.bitrate + 'k')); }
   tech.append(el('span', 'more', 'ⓘ'));
@@ -1115,6 +1177,7 @@ function rowNode(st, source) {
   fav.addEventListener('click', () => { toggleFav(st); sync(); if (view === 'favs') render(); });
 
   li.append(main, tech, fav);
+  if (!st.custom && (httpOnly(st) || failsHere(st) || (extFail && extFail.id === st.stationuuid))) addPodRow(li, st);
   return li;
 }
 
@@ -1446,9 +1509,10 @@ let mode = 'live', curEp = null;   // 'live' = diretta radio, 'pod' = puntata di
 /* Sessione d'ascolto (T03/T06): una per ogni avvio di una radio.
    played: l'audio è partito almeno una volta → da lì in poi le interruzioni si gestiscono con la riconnessione;
    counted: ascolto già registrato (recenti + clic all'archivio) — una volta sola, al primo audio reale. */
-let sess = null, retryTimer = null, watchdog = null, waitingOnline = false, lastReset = 0;
+let sess = null, retryTimer = null, watchdog = null, connectTimer = null, waitingOnline = false, lastReset = 0;
 const RETRY_MS = [1000, 2000, 4000, 8000, 16000, 30000];   // attese tra i tentativi (con variazione casuale ±30%)
 const STALL_MS = 15000;                                    // audio fermo senza errori per questo tempo → riconnessione
+const CONNECT_MS = 12000;                                  // un indirizzo che non dà audio entro questo tempo → si passa al successivo
 const PLAY_ICON = '<path d="M8 5v14l11-7z"/>', PAUSE_ICON = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
 
 /* hls.js è servito dallo stesso sito (vendor/), caricato solo al primo flusso HLS; il CDN resta come riserva */
@@ -1544,6 +1608,7 @@ function countListen() {
 
 function clearTimers() {
   clearTimeout(retryTimer); retryTimer = null;
+  clearTimeout(connectTimer); connectTimer = null;
   clearInterval(watchdog); watchdog = null;
   waitingOnline = false;
 }
@@ -1615,6 +1680,12 @@ async function attempt(token) {
     return nextCandidate(token);
   }
   const isHls = current.hls || /\.m3u8(\?|$)/i.test(url);
+  clearTimeout(connectTimer);
+  connectTimer = setTimeout(() => {
+    if (token !== playToken || !wantPlaying || !sess || !audio.paused && audio.currentTime > 0) return;
+    lastReset = Date.now(); audio.pause(); resetAudio();
+    if (sess.played) connectionLost(); else nextCandidate(token);
+  }, CONNECT_MS);
   try {
     if (isHls && !audio.canPlayType('application/vnd.apple.mpegurl')) {
       const Hls = await loadHls();
@@ -1654,17 +1725,21 @@ function failed(token, msg) {
     const url = plain || [current.url, current.url_resolved].map(safeUrl).find(Boolean);
     if (url) {
       extFail = { id: current.stationuuid, url, insecure };
+      setNoPlay(current, true);
+      document.querySelectorAll('.st[data-id="' + CSS.escape(current.stationuuid) + '"]').forEach(li => addPodRow(li, current));
       if (!insecure) setStatus('error', 'Non parte qui: tocca il nome per aprirla in VLC o nel browser');
       showHttpDialog(current, url, insecure);
     }
   }
 }
+let httpSt = null;   // radio della finestra «non parte»: serve al pulsante dei podcast
 function showHttpDialog(st, url, insecure) {
   $('#dlgHttpT').textContent = insecure ? 'Radio con collegamento non protetto' : 'Questa radio non parte nell\'app';
   $('#httpWhy').textContent = insecure
     ? ' trasmette solo in http. I browser bloccano questo tipo di audio dentro le app web sicure come questa, quindi qui non può suonare.'
     : ' non è partita: il server non risponde al browser o usa un formato che il browser non legge. Spesso un lettore esterno la riproduce lo stesso.';
   $('#httpName').textContent = st.name;
+  httpSt = st;
   $('#httpUrl').textContent = url;
   $('#httpOpen').href = url;
   const android = /Android/i.test(navigator.userAgent);
@@ -1701,7 +1776,8 @@ audio.addEventListener('playing', () => {
   if (mode === 'pod') return podEvent('playing');
   if (!current || !wantPlaying || !sess) return;
   sess.played = true; sess.retries = 0;
-  clearTimeout(retryTimer); retryTimer = null; waitingOnline = false;
+  setNoPlay(current, false);
+  clearTimeout(retryTimer); retryTimer = null; clearTimeout(connectTimer); connectTimer = null; waitingOnline = false;
   setStatus('playing', 'In onda · ' + stationLine(current));
   countListen();
   startWatchdog();
@@ -1746,11 +1822,14 @@ function setSleep(min) {
   sleepAt = min ? Date.now() + min * 60000 : 0;
   $('#pSleep').classList.toggle('active', !!min);
   if (min) {
-    sleepTimer = setTimeout(() => { stop(); setSleep(0); toast('Timer scaduto: radio spenta.'); }, min * 60000);
-    sleepTick = setInterval(sleepText, 20000);
+    sleepTimer = setTimeout(sleepCheck, min * 60000 + 50);
+    sleepTick = setInterval(() => { sleepCheck(); sleepText(); }, 20000);
   }
   sleepText();
 }
+/* in background il sistema può rallentare i timer: al ritorno si controlla la scadenza assoluta */
+function sleepCheck() { if (sleepAt && Date.now() >= sleepAt) { stop(); setSleep(0); toast('Timer scaduto: radio spenta.'); } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sleepCheck(); });
 function sleepText() {
   const left = sleepAt ? Math.max(1, Math.round((sleepAt - Date.now()) / 60000)) : 0;
   $('#sleepNow').textContent = left ? 'La radio si spegnerà tra circa ' + left + ' min.' : 'La radio si ferma da sola allo scadere del tempo.';
@@ -2538,7 +2617,7 @@ $('#stClose').addEventListener('click', () => closeDialog($('#dlgStation')));
    banks    { A: [6 posti], B: […], C: […] }       — ogni posto: stazione (slim) o null
    Gli stream personali sono preferiti con custom:1 e id «mio-…» ricavato dall'indirizzo. */
 const BANK_KEYS = ['A', 'B', 'C'], BANK_SLOTS = 6;
-let folders = (store.get('folders', []) || []).filter(f => f && f.id && f.name).map(f => ({ id: str(f.id, 40), name: str(f.name, 60), ids: (f.ids || []).map(x => str(x, 64)) }));
+let folders = store.arr('folders').filter(f => f.id && f.name).map(f => ({ id: str(f.id, 40), name: str(f.name, 60), ids: (Array.isArray(f.ids) ? f.ids : []).map(x => str(x, 64)) }));
 let banks = normBanks(store.get('banks', null));
 let bankSel = 'A', bankEdit = false;
 
@@ -2983,8 +3062,8 @@ $('#fpVol').addEventListener('input', e => { audio.volume = Number(e.target.valu
    Se il browser non può leggere la risposta (CORS), si usa la modalità «a script» (JSONP) che il catalogo supporta.
    Sul dispositivo: podFollow (programmi seguiti), podPos (posizione di ascolto per puntata). */
 const ITUNES = 'https://itunes.apple.com/';
-let podFollow = (store.get('podFollow', []) || []).filter(s => s && s.id).slice(0, 200);
-let podPos = store.get('podPos', {}) || {};
+let podFollow = store.arr('podFollow').filter(s => s.id).slice(0, 200);
+let podPos = store.obj('podPos');
 let podQuery = '', podResults = [], podLoading = false, podError = false, podReq = 0;
 let podShow = null, podEpisodes = [], podEpLoading = false, podEpError = false;
 let pendingSeek = 0, lastPosSave = 0, lastStatusText = '';
@@ -3267,6 +3346,7 @@ audio.addEventListener('timeupdate', () => {
   }
 });
 window.addEventListener('pagehide', () => { if (mode === 'pod') savePodPos(); });
+$('#httpPods').addEventListener('click', () => { const st = httpSt; closeDialog($('#dlgHttp')); if (st) afterBack(() => podcastsForStation(st)); });
 $('#stPods').addEventListener('click', () => { const st = sheetSt; closeDialog($('#dlgStation')); afterBack(() => podcastsForStation(st)); });
 
 /* ════════ home ════════ */
@@ -3511,7 +3591,7 @@ $('#dlgDesk').addEventListener('keydown', e => {
 });
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
-if (last && last.stationuuid) {
+if (last && typeof last === 'object' && last.stationuuid) {
   current = slim(last); queue = favs.length ? favs : recents;
   showPlayer(current); document.title = 'Etere — le webradio del mondo';
   setStatus('paused', 'Ultima ascoltata · ' + stationLine(current));
@@ -3529,8 +3609,27 @@ loadStats();
 openFromLink();
 importFromLink();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  /* Aggiornamento: il nuovo service worker si attiva subito ma la pagina aperta non viene ricaricata,
+     così l'ascolto non si interrompe; si propone di ricaricare solo se non stai ascoltando. */
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;   // primo avvio: nessun aggiornamento
+    if (wantPlaying || (mode === 'pod' && !audio.paused)) return;
+    toast('È disponibile una nuova versione di Etere.', ['Aggiorna', () => location.reload()]);
+  });
   navigator.serviceWorker.register('sw.js').catch(() => { /* senza cache offline */ });
 }
+/* Più schede aperte: suona una sola. Quando una scheda avvia l'audio, le altre si mettono in pausa. */
+let playerChannel = null;
+try {
+  playerChannel = new BroadcastChannel('etere-player');
+  playerChannel.onmessage = ev => {
+    if (!ev.data || ev.data.type !== 'playing') return;
+    if (mode === 'pod') { if (!audio.paused) audio.pause(); return; }
+    if (wantPlaying) { stop(); if (current) setStatus('paused', 'In pausa: l\'ascolto è passato a un\'altra scheda'); }
+  };
+} catch (e) { /* browser senza BroadcastChannel */ }
+audio.addEventListener('playing', () => { try { playerChannel && playerChannel.postMessage({ type: 'playing' }); } catch (e) { /* ok */ } });
 })();
 </script>
 </body>

@@ -4,8 +4,8 @@
    Se il browser non può leggere la risposta (CORS), si usa la modalità «a script» (JSONP) che il catalogo supporta.
    Sul dispositivo: podFollow (programmi seguiti), podPos (posizione di ascolto per puntata). */
 const ITUNES = 'https://itunes.apple.com/';
-let podFollow = (store.get('podFollow', []) || []).filter(s => s && s.id).slice(0, 200);
-let podPos = store.get('podPos', {}) || {};
+let podFollow = store.arr('podFollow').filter(s => s.id).slice(0, 200);
+let podPos = store.obj('podPos');
 let podQuery = '', podResults = [], podLoading = false, podError = false, podReq = 0;
 let podShow = null, podEpisodes = [], podEpLoading = false, podEpError = false;
 let pendingSeek = 0, lastPosSave = 0, lastStatusText = '';
@@ -288,5 +288,6 @@ audio.addEventListener('timeupdate', () => {
   }
 });
 window.addEventListener('pagehide', () => { if (mode === 'pod') savePodPos(); });
+$('#httpPods').addEventListener('click', () => { const st = httpSt; closeDialog($('#dlgHttp')); if (st) afterBack(() => podcastsForStation(st)); });
 $('#stPods').addEventListener('click', () => { const st = sheetSt; closeDialog($('#dlgStation')); afterBack(() => podcastsForStation(st)); });
 

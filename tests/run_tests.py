@@ -64,6 +64,7 @@ class Api:
         self.slow_hosts = set()    # host che non rispondono (attesa lunga)
         self.search = lambda q: STATIONS
         self.stream_ok = {'ok1'}   # stream che rispondono con audio
+        self.stream_hang = set()   # stream che non rispondono mai (collegamento appeso)
         self.stream_hits = []
         self.offline = False       # simula l'assenza di rete anche per le risposte simulate
 
@@ -114,6 +115,8 @@ class Api:
         if u.netloc == 'stream.test':
             uid = u.path.strip('/').split('.')[0]
             self.stream_hits.append(uid)
+            if uid in self.stream_hang:
+                await asyncio.sleep(40); return await route.abort()
             if uid in self.stream_ok:
                 return await route.fulfill(status=200, content_type='audio/mpeg', body=TONE,
                                            headers={'Access-Control-Allow-Origin': '*'})
@@ -345,6 +348,162 @@ async def pausa_e_ripresa_manuale(b, api):
     ok(not err, f'errori JavaScript: {err}')
     await ctx.close()
 
+@test
+async def cambi_rapidi_un_solo_stream(b, api):
+    # T06: cinque radio di fila in pochi istanti, deve restare solo l'ultima
+    five = [st(f'r{i}', f'Rapida {i}') for i in range(5)]
+    api.stream_ok = {'ok1', 'r0', 'r1', 'r2', 'r3', 'r4'}
+    api.search = lambda q: five + [GOOD]
+    ctx, pg, err = await open_app(b, api)
+    for i in range(5):
+        await pg.locator('#list .st-main', has_text=f'Rapida {i}').click(); await pg.wait_for_timeout(60)
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=10000)
+    ok(await pg.locator('#pName').inner_text() == 'Rapida 4', 'non suona l\'ultima radio scelta')
+    srcs = await pg.evaluate("[...document.querySelectorAll('audio')].length")
+    ok(srcs == 0, f'elementi audio nella pagina: {srcs}')
+    await pg.wait_for_timeout(1500)
+    ok((await pg.locator('#pStatus').inner_text()).startswith('In onda'), 'stato sovrascritto da una radio precedente')
+    ok(not await pg.locator('#dlgHttp[open]').count(), 'finestra di errore aperta da una radio abbandonata')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def collegamento_appeso_passa_oltre(b, api):
+    # T07: un indirizzo che non risponde mai non lascia il player in «Sintonia» per sempre
+    hang = st('hang', 'Radio Appesa', url='https://stream.test/hang.mp3', alts=None)
+    api.stream_hang = {'hang'}
+    api.search = lambda q: [hang] + STATIONS[:3]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('#list .st-main', has_text='Radio Appesa').click()
+    await pg.wait_for_timeout(2000)
+    ok('Sintonia' in await pg.locator('#pStatus').inner_text(), 'stato iniziale inatteso')
+    await pg.wait_for_function("!document.getElementById('pStatus').textContent.includes('Sintonia')", timeout=20000)
+    s = await pg.locator('#pStatus').inner_text()
+    ok('non' in s.lower() or 'tocca' in s.lower(), f'dopo il tempo massimo: {s}')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def stop_durante_il_caricamento(b, api):
+    hang = st('hang', 'Radio Appesa', url='https://stream.test/hang.mp3')
+    api.stream_hang = {'hang'}
+    api.search = lambda q: [hang] + STATIONS[:3]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('#list .st-main', has_text='Radio Appesa').click(); await pg.wait_for_timeout(800)
+    await pg.click('#pToggle'); await pg.wait_for_timeout(300)
+    ok((await pg.locator('#pStatus').inner_text()).startswith('In pausa'), 'stop durante la sintonia non rispettato')
+    await pg.wait_for_timeout(13000)
+    s = await pg.locator('#pStatus').inner_text()
+    ok(s.startswith('In pausa') and not await pg.locator('#dlgHttp[open]').count(), f'dopo lo stop qualcosa è ripartito: {s}')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def dati_locali_rovinati_non_bloccano(b, api):
+    # P0-03: JSON illeggibile e tipi sbagliati
+    ctx = await b.new_context(ignore_https_errors=True, viewport={'width': 400, 'height': 820}, service_workers='block')
+    pg = await ctx.new_page(); err = []
+    pg.on('pageerror', lambda e: err.append(str(e)))
+    await pg.route('**/*', api.route)
+    await pg.add_init_script("""if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', 1);
+      localStorage.setItem('etere.v1.favs', '[{"stationuuid":"ok1","name":"Radio Che Suona"'); localStorage.setItem('etere.v1.recents', '42');
+      localStorage.setItem('etere.v1.prefs', '"testo"'); localStorage.setItem('etere.v1.folders', '{"a":1}'); localStorage.setItem('etere.v1.podPos', '[1,2]');
+      localStorage.setItem('etere.v1.banks', '"x"'); localStorage.setItem('etere.v1.last', '7'); }""")
+    await pg.goto(BASE + 'index.html#preferiti'); await pg.wait_for_timeout(1000)
+    ok(not err, f'errori js con dati rovinati: {err}')
+    ok(await pg.locator('.tab[data-view="favs"][aria-current]').count() == 1, 'app non utilizzabile')
+    saved = await pg.evaluate("localStorage.getItem('etere.v1.favs.illeggibile')")
+    ok(saved and saved.startswith('[{'), f'testo originale dei preferiti non conservato: {saved}')
+    await ctx.close()
+
+@test
+async def una_sola_scheda_suona(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:3]
+    ctx, a, err = await open_app(b, api)
+    b2 = await ctx.new_page(); err2 = []
+    b2.on('pageerror', lambda e: err2.append(str(e)))
+    await b2.route('**/*', api.route); await b2.goto(BASE + 'index.html#esplora'); await b2.wait_for_timeout(800)
+    await a.locator('.st-main').first.click()
+    await a.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await b2.locator('.st-main').first.click()
+    await b2.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await a.wait_for_timeout(500)
+    s = await a.locator('#pStatus').inner_text()
+    ok('altra scheda' in s, f'la prima scheda suona ancora: {s}')
+    ok(not err and not err2, f'errori js: {err} {err2}')
+    await ctx.close()
+
+@test
+async def timer_scaduto_in_background(b, api):
+    # P1-06: con i timer rallentati, al ritorno in primo piano la scadenza assoluta ferma la radio
+    api.search = lambda q: [GOOD] + STATIONS[:3]
+    ctx, pg, err = await open_app(b, api, width=480)
+    await pg.clock.install()
+    await pg.locator('.st-main').first.click()
+    await pg.wait_for_function("document.getElementById('pStatus').textContent.startsWith('In onda')", timeout=8000)
+    await pg.click('#pSleep'); await pg.locator('#sleepOpts button').first.click()
+    await pg.wait_for_timeout(300)
+    if await pg.locator('#dlgSleep[open]').count(): await pg.click('#dlgSleepClose')
+    await pg.clock.fast_forward('02:00:00')
+    await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(300)
+    s = await pg.locator('#pStatus').inner_text()
+    ok(s.startswith('In pausa'), f'radio non fermata dopo la scadenza: {s}')
+    await ctx.close()
+
+@test
+async def comandi_player_a_320px(b, api):
+    # P1-05: precedente, play/pausa e successiva sempre raggiungibili
+    api.search = lambda q: [GOOD] + STATIONS[:3]
+    for w in (320, 360, 375, 390, 412, 480):
+        ctx, pg, err = await open_app(b, api, width=w)
+        await pg.locator('.st-main').first.click(); await pg.wait_for_timeout(300)
+        for sel in ('#pPrev', '#pToggle', '#pNext'):
+            box = await pg.locator(sel).bounding_box()
+            ok(box and box['width'] >= 40 and box['x'] + box['width'] <= w, f'{w}px: {sel} non raggiungibile ({box})')
+        over = await pg.evaluate('document.documentElement.scrollWidth - innerWidth')
+        ok(over <= 0, f'{w}px: scorrimento orizzontale {over}px')
+        await ctx.close()
+
+@test
+async def accessibilita_axe(b, api):
+    # P1-04: audit automatico (axe-core, regole WCAG 2.2 A/AA) su sezioni e finestre, tema chiaro e scuro
+    axe = open(os.path.join(ROOT, 'tests', 'vendor', 'axe.min.js')).read()
+    api.search = lambda q: [GOOD] + STATIONS[:3]
+    found = []
+    for theme in ('light', 'dark', 'night'):
+        ctx, pg, err = await open_app(b, api, hash='home', prefs={'theme': theme}, storage={'etere.v1.recents': [GOOD], 'etere.v1.favs': [GOOD]})
+        await pg.locator('.st-main').first.click(); await pg.wait_for_timeout(600)
+        async def run(where):
+            await pg.add_script_tag(content=axe)
+            r = await pg.evaluate("axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}}).then(r => r.violations.map(v => v.id + ' (' + v.nodes.length + '): ' + v.nodes[0].target.join(' ')))")
+            found.extend(f'{theme} {where}: {x}' for x in r)
+        for v in ('home', 'esplora', 'mappa', 'sala-radio', 'podcast', 'preferiti'):
+            await pg.evaluate(f"location.hash='#{v}'"); await pg.wait_for_timeout(400); await run(v)
+        await pg.click('#pWhere'); await pg.wait_for_selector('#dlgPlayer[open]'); await run('player grande'); await pg.click('#fpClose'); await pg.wait_for_timeout(300)
+        await pg.locator('#list .st-info').first.click(); await pg.wait_for_selector('#dlgStation[open]'); await run('scheda')
+        await ctx.close()
+    ok(not found, 'violazioni: ' + ' | '.join(found[:8]))
+
+@test
+async def podcast_dalle_radio_che_non_partono(b, api):
+    api.search = lambda q: [HTTP_ONLY, BAD] + STATIONS[:2]
+    ctx, pg, err = await open_app(b, api)
+    ok(await pg.locator('#list .st[data-id="h1"] .pod-link').count() == 1, 'manca «Podcast» sulla radio solo http')
+    ok(await pg.locator('#list .st[data-id="s0"] .pod-link').count() == 0, '«Podcast» su una radio normale')
+    # radio muta: dopo il fallimento la finestra e la riga offrono i podcast
+    await pg.locator('#list .st-main', has_text='Radio Muta').click()
+    await pg.wait_for_selector('#dlgHttp[open]', timeout=30000)
+    ok(await pg.locator('#list .st[data-id="ko1"] .pod-link').count() == 1, 'manca «Podcast» sulla riga della radio fallita')
+    ok(await pg.locator('#list .st[data-id="ko1"] .tech.ext').count() == 1, 'manca il segno «↗ VLC» sulla radio fallita')
+    ok('ko1' in (await pg.evaluate("localStorage.getItem('etere.v1.noPlay')") or ''), 'segno non ricordato')
+    ok(await pg.locator('#list .st[data-id="h1"] .tech.ext').count() == 1, 'manca il segno sulla radio solo http')
+    ok(await pg.locator('#list .st[data-id="s0"] .tech.ext').count() == 0, 'segno su una radio normale')
+    await pg.click('#httpPods')
+    await pg.wait_for_selector('#podView .st-main', timeout=8000)
+    ok(pg.url.endswith('#podcast') and await pg.input_value('#podQ') == 'Radio Muta', f'ricerca podcast non avviata: {pg.url}')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
 async def import_file(pg, content, name='prova.json'):
     path = os.path.join(OUT, name)
     with open(path, 'w' if isinstance(content, str) else 'wb') as f: f.write(content)
@@ -419,6 +578,17 @@ async def service_worker_cache_isolate_e_avvio_offline(b, api):
     await pg.reload(); await pg.wait_for_timeout(1500)
     ok(await pg.locator('#netbar').count() == 1, 'app non caricata offline')
     ok(not await pg.locator('#netbar').is_hidden(), 'avviso offline non mostrato all\'avvio senza rete')
+    # T18: senza rete una richiesta di immagine/script non riceve la pagina HTML
+    r = await pg.evaluate("fetch('/icons/non-esiste.png').then(r => r.headers.get('content-type') || 'vuoto', e => 'errore')")
+    ok(r == 'errore', f'senza rete un\'immagine mancante riceve: {r}')
+    await ctx.set_offline(False); api.offline = False
+    # T18: una risposta 404 non entra in cache
+    st404 = await pg.evaluate("fetch('/non-esiste.js').then(r => r.status)")
+    cached = await pg.evaluate("caches.open('webradio-' + (location.hostname, '')).then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith('webradio-')).map(k => caches.open(k).then(c => c.match('/non-esiste.js'))))).then(a => a.some(Boolean))")
+    ok(st404 == 404 and not cached, f'risposta 404 finita in cache (stato {st404}, in cache {cached})')
+    # T20: le cache delle altre app sono ancora intatte dopo l'uso
+    keys = await pg.evaluate('caches.keys()')
+    ok(all(k in keys for k in others[:3]), f'cache di altre app cancellate dopo l\'uso: {keys}')
     await ctx.close()
 
 @test

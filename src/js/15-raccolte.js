@@ -4,7 +4,7 @@
    banks    { A: [6 posti], B: […], C: […] }       — ogni posto: stazione (slim) o null
    Gli stream personali sono preferiti con custom:1 e id «mio-…» ricavato dall'indirizzo. */
 const BANK_KEYS = ['A', 'B', 'C'], BANK_SLOTS = 6;
-let folders = (store.get('folders', []) || []).filter(f => f && f.id && f.name).map(f => ({ id: str(f.id, 40), name: str(f.name, 60), ids: (f.ids || []).map(x => str(x, 64)) }));
+let folders = store.arr('folders').filter(f => f.id && f.name).map(f => ({ id: str(f.id, 40), name: str(f.name, 60), ids: (Array.isArray(f.ids) ? f.ids : []).map(x => str(x, 64)) }));
 let banks = normBanks(store.get('banks', null));
 let bankSel = 'A', bankEdit = false;
 

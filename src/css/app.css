@@ -1,6 +1,6 @@
 :root{
   --bg:#16120e; --bg2:#1e1914; --panel:#251f18; --line:#3a3026;
-  --ink:#f4ead9; --dim:#b3a48e; --faint:#7d705e;
+  --ink:#f4ead9; --dim:#b3a48e; --faint:#9a8c76;
   --amber:#ffb14a; --amber-ink:#2a1a04; --glow:rgba(255,177,74,.16);
   --red:#ff6b57; --ok:#8fd694;
   --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
@@ -11,21 +11,21 @@
 /* tema: automatico (segue il telefono), chiaro, scuro, notte (rosso, per non abbagliare al buio) */
 :root[data-theme="light"]{
   --bg:#f6efe3; --bg2:#efe6d6; --panel:#fffaf0; --line:#dccfb8;
-  --ink:#241b10; --dim:#6b5d49; --faint:#9a8b74;
-  --amber:#b9650a; --amber-ink:#fff8ec; --glow:rgba(185,101,10,.12);
+  --ink:#241b10; --dim:#5f523f; --faint:#6e604a;
+  --amber:#954f04; --amber-ink:#fff8ec; --glow:rgba(149,79,4,.12);
   --red:#c0392b; --ok:#2e7d32;
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme]){
     --bg:#f6efe3; --bg2:#efe6d6; --panel:#fffaf0; --line:#dccfb8;
-    --ink:#241b10; --dim:#6b5d49; --faint:#9a8b74;
-    --amber:#b9650a; --amber-ink:#fff8ec; --glow:rgba(185,101,10,.12);
+    --ink:#241b10; --dim:#5f523f; --faint:#6e604a;
+    --amber:#954f04; --amber-ink:#fff8ec; --glow:rgba(149,79,4,.12);
     --red:#c0392b; --ok:#2e7d32;
   }
 }
 :root[data-theme="night"]{
   --bg:#080202; --bg2:#100404; --panel:#170606; --line:#3a1010;
-  --ink:#ff6b5e; --dim:#c4483d; --faint:#7d2a22;
+  --ink:#ff6b5e; --dim:#d85a4e; --faint:#ce5346;
   --amber:#ff3b2f; --amber-ink:#150000; --glow:rgba(255,59,47,.2);
   --red:#ff3b2f; --ok:#ff8a70;
 }
@@ -128,7 +128,7 @@ ul.list{list-style:none;margin:0;padding:0}
 .p-btn{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
 .p-btn svg{width:24px;height:24px;fill:currentColor}
 .p-btn.main{background:var(--amber);color:var(--amber-ink);width:48px;height:48px}
-.p-btn.sm{width:38px}
+.p-btn.sm{width:44px}
 .p-btn.sm svg{width:20px;height:20px}
 .p-btn.active{color:var(--amber)}
 .eq{flex:none;display:flex;align-items:flex-end;gap:2px;width:18px;height:18px}
@@ -140,7 +140,8 @@ ul.list{list-style:none;margin:0;padding:0}
 @keyframes eq{0%,100%{height:20%}50%{height:100%}}
 .vol{display:none;width:90px;accent-color:var(--amber)}
 @media (min-width:600px){.vol{display:block}}
-@media (max-width:419px){.p-btn.sm.nav{display:none}}
+/* schermi stretti: precedente/successiva restano sempre; «Che brano è?» e timer si trovano nel player grande */
+@media (max-width:419px){#pSong,#pSleep{display:none}.p-btn.sm{width:40px}}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--dim)}
 .steps li{margin:4px 0}
 .steps b{color:var(--ink)}
@@ -406,3 +407,15 @@ dialog.desk[data-v="auto"] .dk-slot span{font-size:17px;font-weight:600}
   .dk-slot{min-height:46px}
 }
 @media (prefers-reduced-motion:reduce){.dk-dial i{transition:none}}
+.toast-act{pointer-events:auto;margin-left:8px;background:var(--amber);color:var(--amber-ink);border:0;border-radius:8px;padding:4px 10px;font-weight:600}
+.st.has-pod{flex-wrap:wrap}
+.st.has-pod .st-main{padding-bottom:4px}
+.pod-row{flex-basis:100%;padding:0 0 10px 58px}
+.pod-link{display:inline-flex;align-items:center;padding:3px 10px;min-height:28px;border:1px solid var(--amber);border-radius:14px;
+  background:none;color:var(--amber);font-size:13px;font-weight:600}
+.http-pod{margin-top:4px}
+/* radio che qui non partono: segno «↗ VLC» nella colonna tecnica */
+.tech .ext-tag{display:none;color:var(--amber);font-weight:700}
+.tech.ext .ext-tag{display:inline}
+.tech .ext-br{display:none}
+.tech.ext .ext-br{display:inline}
