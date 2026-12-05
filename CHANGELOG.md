@@ -5,6 +5,7 @@
 - **Scoperta DX (P3-01)**: «Scoperta» in Home apre un pannello: ambito Mondo / Continente / Paese / Lingua / Genere; per mondo e continente si estrae prima il paese; niente ripetizioni (ultime 300 scoperte e le ascoltate di recente); «Escludi i paesi che ho già ascoltato»; salva nei preferiti, mostra sul mappamondo, «Un'altra».
 - **Statistiche locali (P3-03)**: in Cronologia tempo di ascolto totale, radio e paesi più ascoltati, passaporto dei paesi ascoltati; conteggio a passi di 15 s solo mentre la diretta suona; solo sul dispositivo, «Cancella statistiche».
 - **«↗ VLC»** solo dopo un fallimento reale nell'app: molte radio «solo http» partono lo stesso (es. Rai Radio 1).
+- 3 test nuovi, 50/50 superati (audit axe esteso a Cronologia e Scoperta). Correzione generale: l'attributo `hidden` ora nasconde sempre (alcuni campi restavano visibili).
 - Nuove chiavi: `stats`, `dxSeen`; preferenze `maxKbps`, `kbpsMobile`, `dxScope`, `dxValue`, `dxExclude`. Cache `webradio-1.8`. Rollback: commit `905c8be` (1.7.1).
 
 ## 1.7.1 — 2026-12-05 · Correzioni P0/P1 (piano «Etere_TODO_Claude»)
