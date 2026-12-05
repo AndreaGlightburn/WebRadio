@@ -13,6 +13,7 @@ if (!/^#(radio-|importa=)/.test(location.hash)) {
 render();
 loadTags();
 loadCountries();
+loadLanguages();
 loadStats();
 openFromLink();
 importFromLink();

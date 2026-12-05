@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.6 — 2026-12-05 · Fase 2a (dati e gestione)
+
+**Navigazione e tema**
+- Ogni sezione ha un indirizzo (`#esplora`, `#mappa`, `#speciali`, `#preferiti`, `#recenti`). Il tasto Indietro chiude la finestra aperta, poi torna alla sezione precedente invece di uscire.
+- Tema scelto in ⓘ: Automatico, Chiaro, Scuro, Notte (rosso scuro, per l'uso al buio). Applicato prima del disegno della pagina.
+
+**Scheda stazione (F06, F07)** — si apre toccando la colonna a destra di ogni radio (formato, bitrate, ⓘ)
+- Luogo, formato, lingua, generi; Ascolta, Preferito, Sul mappamondo, Sito, Condividi (condivisione del telefono o copia del link `#radio-<id>`), Segnala un problema (ricerca della radio su radio-browser.info).
+- Il link `#radio-<id>` apre la scheda della radio.
+
+**Raccolte (F04, F02, F03)**
+- Memorie: 3 banchi (A, B, C) da 6 posti in Preferiti; tocco su un posto vuoto salva la radio in ascolto, «Modifica» per svuotare. Dalla scheda: «Salva in memoria».
+- Cartelle: create in Preferiti, una radio può stare in più cartelle (dalla scheda); rinomina ed elimina.
+- Stream personali: «+ Stream» con nome, indirizzo, generi e pulsante «Prova»; modifica ed eliminazione dalla scheda. Non vengono segnalati all'archivio.
+- Import di playlist `.m3u` / `.pls` con anteprima; un flusso HLS `.m3u8` viene riconosciuto e rifiutato con spiegazione.
+
+**Backup e condivisione**
+- «Backup» salva un file con schema 2: preferiti (anche stream personali), cartelle, memorie, recenti. Il ripristino unisce le cartelle con lo stesso nome e riempie solo le memorie vuote; i file della 1.5 (schema 1) si importano ancora. Le chiavi dati sul telefono non cambiano: nessuna migrazione necessaria.
+- «Condividi» crea un link `#importa=…` (16 byte per radio) e un codice QR fino a 40 radio; aprendolo si vede l'anteprima e si conferma. Gli stream personali viaggiano solo con il Backup.
+
+**Filtri (F01)**
+- Lingua (nomi in italiano, Italiano in cima) e Regione del paese scelto, dai dati di Radio Browser. La città non esiste nell'archivio: per la zona c'è il mappamondo.
+
+**Test automatici** — `python3 tests/run_tests.py`:
+
+```
+OK   avvio_senza_errori                              0.9s  
+OK   ricerca_allargata_al_mondo                      2.1s  
+OK   ultima_riga_sopra_il_player                     2.2s  
+OK   larghezze_senza_scorrimento_orizzontale         7.6s  
+OK   player_stazione_che_suona                       0.9s  
+OK   player_stazione_muta_propone_lettore_esterno    0.9s  
+OK   radio_solo_http_segnalata                       0.9s  
+OK   mappa_mostra_la_radio                           2.7s  
+OK   speciali_paese_e_concorrenza                    3.7s  
+OK   server_lento_non_blocca                         4.3s  
+OK   ricerche_superate_scartate                      2.7s  
+OK   paesi_e_generi_in_cache                         1.5s  
+OK   ascolto_registrato_solo_se_suona                1.0s  
+OK   riconnessione_dopo_interruzione                 6.3s  
+OK   offline_attende_e_riprende                      5.8s  
+OK   pausa_e_ripresa_manuale                         4.5s  
+OK   import_con_anteprima                            2.0s  
+OK   import_rifiuta_file_non_validi                  4.7s  
+OK   offline_avviso_e_ultimi_risultati               4.3s  
+OK   service_worker_cache_isolate_e_avvio_offline    4.2s  
+OK   tema_e_tasto_indietro                           4.7s  
+OK   scheda_stazione_e_link_diretto                  1.9s  
+OK   link_diretto_apre_la_scheda                     1.5s  
+OK   memorie_e_cartelle                              4.4s  
+OK   stream_personale_e_playlist                     3.6s  
+OK   filtri_lingua_e_regione                         3.1s  
+OK   backup_completo_e_link_preferiti                7.0s  
+27/27 superati
+```
+
+Non eseguiti (da fare sul telefono): condivisione nativa, lettura del QR con un altro telefono, elenco reale di lingue e regioni (le regioni usano l'endpoint `states/<paese>/` con un ripiego sull'elenco completo: da verificare con l'archivio vero).
+
+**Peso** `index.html`: 288 KB (1.5: 228 KB; +21 KB libreria QR). Cache `webradio-1.6`.
+**Rollback:** commit `c31b007` (1.5).
+
 ## 1.5 — 2026-12-03 · Fase 1 (stabilità)
 
 **Codice in moduli (T04)**

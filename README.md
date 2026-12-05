@@ -7,10 +7,12 @@ PWA in un singolo file per ascoltare le webradio di tutto il mondo, di Pony10 (I
 - Ricerca per nome, paese, genere e popolarità
 - Mappamondo: paesi colorati per numero di radio, tocca un punto per le radio della zona
 - Radio speciali: traffico aereo, scanner, meteo, mare, radioamatori, onde corte, viabilità
-- Preferiti e recenti (con esportazione JSON/M3U), timer di spegnimento, comandi da schermata di blocco
+- Preferiti con cartelle, memorie A/B/C, stream personali, backup completo e condivisione via link/QR
+- Scheda stazione, filtri per lingua e regione, tema chiaro/scuro/notte
+- Timer di spegnimento, comandi da schermata di blocco, riconnessione automatica
 
 Dati delle stazioni: [Radio Browser](https://www.radio-browser.info/) (archivio libero della comunità).
-Mappa: Natural Earth via `world-atlas`; librerie `d3-geo` e `topojson-client` (ISC), incluse nel file.
+Mappa: Natural Earth via `world-atlas`; librerie `d3-geo` e `topojson-client` (ISC) e `qrcode-generator` (MIT), incluse nel file.
 
 ## Modificare l'app
 

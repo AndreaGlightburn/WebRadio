@@ -78,6 +78,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:var(--s
 
 .filters{padding-bottom:10px}
 .selects{display:flex;gap:8px}
+.selects select:disabled{opacity:.5}
 .selects select{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;
   background:var(--panel);font-size:14px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 2px;margin:0 -14px;scrollbar-width:none}

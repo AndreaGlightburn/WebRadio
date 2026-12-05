@@ -5,7 +5,9 @@ $('#q').addEventListener('input', e => {
   qTimer = setTimeout(() => { query = e.target.value.trim(); loadPage(true); }, 350);
 });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-$('#country').addEventListener('change', e => { prefs.cc = e.target.value; savePrefs(); loadPage(true); });
+$('#country').addEventListener('change', e => { prefs.cc = e.target.value; prefs.region = ''; savePrefs(); loadRegions(); loadPage(true); });
+$('#lang').addEventListener('change', e => { prefs.lang = e.target.value; savePrefs(); loadPage(true); });
+$('#region').addEventListener('change', e => { prefs.region = e.target.value; savePrefs(); loadPage(true); });
 $('#order').value = prefs.order;
 if (!$('#order').value) { prefs.order = 'clickcount'; $('#order').value = 'clickcount'; }
 $('#order').addEventListener('change', e => { prefs.order = e.target.value; savePrefs(); loadPage(true); });

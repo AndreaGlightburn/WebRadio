@@ -131,6 +131,8 @@ function searchParams(off) {
   if (query) p.name = query;
   if (prefs.cc && !widened) p.countrycode = prefs.cc;
   if (prefs.tag && !widened) p.tag = prefs.tag;
+  if (prefs.lang && !widened) { p.language = prefs.lang; p.languageExact = 'true'; }
+  if (prefs.region && prefs.cc && !widened) { p.state = prefs.region; p.stateExact = 'true'; }
   if (prefs.httpsOnly) p.is_https = 'true';
   return p;
 }
@@ -154,7 +156,7 @@ async function loadPage(reset) {
     offset += batch.length;
     if (batch.length < PAGE) done = true;
     const fresh = cleanList(batch, seen);
-    if (!fresh.length && !results.length && offset === batch.length && query && !widened && (prefs.cc || prefs.tag)) {
+    if (!fresh.length && !results.length && offset === batch.length && query && !widened && (prefs.cc || prefs.tag || prefs.lang)) {
       // nessun risultato nel paese/genere scelto: si riprova in tutto il mondo
       widened = true; offset = 0; done = false; loading = false;
       toast('Nessun risultato con i filtri attivi: cerco «' + query + '» in tutto il mondo.');

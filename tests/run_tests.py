@@ -88,6 +88,9 @@ class Api:
             elif p.endswith('/countries'): body = COUNTRIES
             elif p.endswith('/tags'): body = [{'name': 'pop'}, {'name': 'rock'}, {'name': 'news'}]
             elif p.endswith('/stats'): body = {'stations': 52000, 'countries': 230}
+            elif p.endswith('/languages'): body = [{'name': 'italian', 'stationcount': 900}, {'name': 'english', 'stationcount': 9000}, {'name': 'friulian', 'stationcount': 12}]
+            elif '/states/Italy' in p: body = [{'name': 'Lombardia', 'country': 'Italy', 'stationcount': 120}, {'name': 'Lazio', 'country': 'Italy', 'stationcount': 90}]
+            elif '/states' in p: body = []
             elif p.endswith('/stations/search'): body = self.search(q)
             elif p.endswith('/stations/byuuid'): body = [x for x in [GOOD, BAD, HTTP_ONLY] + STATIONS if x['stationuuid'] in q.get('uuids', '').split(',')]
             elif '/url/' in p: body = {'ok': True}
@@ -522,6 +525,72 @@ async def stream_personale_e_playlist(b, api):
     ok('HLS' in await pg.locator('#toast').inner_text(), 'flusso HLS non riconosciuto')
     ok(not err, f'errori JavaScript: {err}')
     await ctx.close()
+
+@test
+async def filtri_lingua_e_regione(b, api):
+    ctx, pg, err = await open_app(b, api)
+    langs = await pg.locator('#lang option').all_inner_texts()
+    ok(langs[:2] == ['Tutte le lingue', 'Italiano (900)'] and 'Friulano (12)' in langs, f'lingue: {langs}')
+    ok(await pg.locator('#region').is_disabled(), 'regione attiva senza paese')
+    await pg.select_option('#country', 'IT'); await pg.wait_for_timeout(600)
+    regs = await pg.locator('#region option').all_inner_texts()
+    ok(regs == ['Tutte le regioni', 'Lazio (90)', 'Lombardia (120)'], f'regioni: {regs}')
+    api.calls.clear()
+    await pg.select_option('#region', 'Lombardia'); await pg.wait_for_timeout(500)
+    await pg.select_option('#lang', 'italian'); await pg.wait_for_timeout(500)
+    q = [q for h, p, q in api.calls if p.endswith('/stations/search')][-1]
+    ok(q.get('countrycode') == 'IT' and q.get('state') == 'Lombardia' and q.get('language') == 'italian', f'parametri: {q}')
+    await pg.select_option('#country', 'PT'); await pg.wait_for_timeout(500)
+    q = [q for h, p, q in api.calls if p.endswith('/stations/search')][-1]
+    ok('state' not in q, f'regione rimasta dopo il cambio di paese: {q}')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def backup_completo_e_link_preferiti(b, api):
+    favs = [STATIONS[0], STATIONS[1]]
+    uid = '12345678-1234-1234-1234-123456789abc'
+    STATIONS.append(st(uid, 'Radio Dal Link'))
+    try:
+        ctx, pg, err = await open_app(b, api, storage={'etere.v1.favs': favs,
+            'etere.v1.folders': [{'id': 'f1', 'name': 'Notizie', 'ids': ['s0']}],
+            'etere.v1.banks': {'A': [STATIONS[1], None, None, None, None, None]}})
+        await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(200)
+        async with pg.expect_download() as dl:
+            await pg.click('#btnExport')
+        path = await (await dl.value).path()
+        data = json.load(open(path))
+        ok(data['version'] == 2 and len(data['stations']) == 2 and data['folders'][0]['name'] == 'Notizie' and data['banks']['A'][0]['stationuuid'] == 's1', 'contenuto del backup errato')
+        await ctx.close()
+        # ripristino su un dispositivo vuoto
+        ctx, pg, err = await open_app(b, api)
+        await import_file(pg, json.dumps(data), 'backup.json')
+        items = ' | '.join(await pg.locator('#impList li').all_inner_texts())
+        ok('1 cartelle' in items and '1 memorie' in items, f'anteprima backup: {items}')
+        await pg.click('#impOk'); await pg.wait_for_timeout(300)
+        ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.folders'))[0].name") == 'Notizie', 'cartella non ripristinata')
+        ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.banks')).A[0].stationuuid") == 's1', 'memoria non ripristinata')
+        await ctx.close()
+        # link condiviso: genera e riapre
+        ctx, pg, err = await open_app(b, api, storage={'etere.v1.favs': [STATIONS[-1]]})
+        await pg.click('.tab[data-view="favs"]'); await pg.wait_for_timeout(200)
+        await pg.click('#btnShareList'); await pg.wait_for_timeout(300)
+        link = await pg.locator('#shLink').inner_text()
+        ok('#importa=' in link and await pg.locator('#shQr svg').count() == 1, f'link o QR mancanti: {link}')
+        await ctx.close()
+        ctx = await b.new_context(ignore_https_errors=True, service_workers='block')
+        pg = await ctx.new_page(); err = []
+        pg.on('pageerror', lambda e: err.append(str(e)))
+        await pg.route('**/*', api.route)
+        await pg.goto(BASE + 'index.html' + link[link.index('#'):]); await pg.wait_for_timeout(1500)
+        summ = await pg.locator('#impSummary').inner_text()
+        ok('aggiunte 1 radio' in summ, f'anteprima dal link: {summ}')
+        await pg.click('#impOk'); await pg.wait_for_timeout(300)
+        ok(await pg.locator('#list .nm').all_inner_texts() == ['Radio Dal Link'], 'radio del link non importata')
+        ok(not err, f'errori JavaScript: {err}')
+        await ctx.close()
+    finally:
+        STATIONS.pop()
 
 # ───────────────────────── esecuzione
 async def main():
