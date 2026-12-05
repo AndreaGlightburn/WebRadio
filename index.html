@@ -284,6 +284,7 @@ a.btn[hidden]{display:none}
 .qr{display:flex;justify-content:center;margin:10px 0}
 .qr:empty{display:none}
 .qr svg{width:min(240px,70vw);height:auto;background:#fff;padding:10px;border-radius:10px}
+#appQr svg{width:min(160px,45vw)}
 </style>
 </head>
 <body>
@@ -436,6 +437,14 @@ a.btn[hidden]{display:none}
 <dialog id="dlgInfo" aria-labelledby="dlgInfoT">
   <h2 id="dlgInfoT">Etere</h2>
   <p>Ascolta le webradio di tutto il mondo. L'elenco arriva da <a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a>, un archivio libero e gratuito mantenuto dalla comunità: se una radio manca, puoi aggiungerla lì e comparirà anche qui.</p>
+  <h3>Condividi l'app</h3>
+  <p>Fai conoscere Etere: basta il link, si apre nel browser e si installa sul telefono.</p>
+  <div id="appQr" class="qr"></div>
+  <p id="appLink" class="sh-link"></p>
+  <div class="row">
+    <button class="btn small" id="appShare" type="button">Condividi</button>
+    <button class="btn small" id="appCopy" type="button">Copia link</button>
+  </div>
   <h3>Impostazioni</h3>
   <label class="check">
     <input type="checkbox" id="optHttps">
@@ -2526,6 +2535,28 @@ async function importFromLink() {
   return true;
 }
 
+
+/* ── condividere l'app (finestra ⓘ) ───────── */
+const APP_URL = 'https://andreaglightburn.github.io/WebRadio/';
+function appLink() { return /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : APP_URL; }
+function fillAppShare() {
+  const url = appLink();
+  $('#appLink').textContent = url;
+  const box = $('#appQr');
+  if (!box.firstChild && window.QR) {
+    try { const qr = window.QR(0, 'M'); qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+    catch (e) { /* senza QR resta il link */ }
+  }
+}
+$('#btnInfo').addEventListener('click', fillAppShare);
+$('#appShare').addEventListener('click', async () => {
+  const url = appLink();
+  if (navigator.share) { try { await navigator.share({ title: 'Etere — le webradio del mondo', text: 'Ascolta le webradio di tutto il mondo con Etere', url }); return; } catch (e) { if (isAbort(e)) return; } }
+  try { await navigator.clipboard.writeText(url); toast('Link copiato.'); } catch (e) { toast('Tieni premuto il link per copiarlo.'); }
+});
+$('#appCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(appLink()); toast('Link copiato.'); } catch (e) { toast('Tieni premuto il link per copiarlo.'); }
+});
 /* ════════ avvio ════════ */
 const last = store.get('last', null);
 if (last && last.stationuuid) {

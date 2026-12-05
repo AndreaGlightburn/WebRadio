@@ -267,3 +267,4 @@ a.btn[hidden]{display:none}
 .qr{display:flex;justify-content:center;margin:10px 0}
 .qr:empty{display:none}
 .qr svg{width:min(240px,70vw);height:auto;background:#fff;padding:10px;border-radius:10px}
+#appQr svg{width:min(160px,45vw)}

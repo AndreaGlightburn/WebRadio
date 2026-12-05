@@ -75,3 +75,25 @@ async function importFromLink() {
   return true;
 }
 
+
+/* ── condividere l'app (finestra ⓘ) ───────── */
+const APP_URL = 'https://andreaglightburn.github.io/WebRadio/';
+function appLink() { return /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/index\.html$/, '') : APP_URL; }
+function fillAppShare() {
+  const url = appLink();
+  $('#appLink').textContent = url;
+  const box = $('#appQr');
+  if (!box.firstChild && window.QR) {
+    try { const qr = window.QR(0, 'M'); qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+    catch (e) { /* senza QR resta il link */ }
+  }
+}
+$('#btnInfo').addEventListener('click', fillAppShare);
+$('#appShare').addEventListener('click', async () => {
+  const url = appLink();
+  if (navigator.share) { try { await navigator.share({ title: 'Etere — le webradio del mondo', text: 'Ascolta le webradio di tutto il mondo con Etere', url }); return; } catch (e) { if (isAbort(e)) return; } }
+  try { await navigator.clipboard.writeText(url); toast('Link copiato.'); } catch (e) { toast('Tieni premuto il link per copiarlo.'); }
+});
+$('#appCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(appLink()); toast('Link copiato.'); } catch (e) { toast('Tieni premuto il link per copiarlo.'); }
+});

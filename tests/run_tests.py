@@ -645,6 +645,20 @@ async def filtri_nascosti_mostrati_e_azzerabili(b, api):
     ok(not err, f'errori JavaScript: {err}')
     await ctx.close()
 
+@test
+async def condividi_app_da_info(b, api):
+    ctx, pg, err = await open_app(b, api)
+    await ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE.rstrip('/'))
+    await pg.click('#btnInfo'); await pg.wait_for_timeout(200)
+    link = await pg.locator('#appLink').inner_text()
+    ok(link == 'https://andreaglightburn.github.io/WebRadio/', f'link app: {link}')
+    ok(await pg.locator('#appQr svg').count() == 1, 'QR dell\'app mancante')
+    await pg.click('#appCopy'); await pg.wait_for_timeout(200)
+    ok(await pg.evaluate('navigator.clipboard.readText()') == link, 'link non copiato')
+    await pg.screenshot(path=os.path.join(OUT, 'info.png'))
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
 # ───────────────────────── esecuzione
 async def main():
     os.makedirs(OUT, exist_ok=True)
