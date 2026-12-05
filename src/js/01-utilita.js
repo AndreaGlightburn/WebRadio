@@ -36,6 +36,7 @@ function slim(s) {
     countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), language: str(s.language, 80).trim(), codec: str(s.codec, 12),
     bitrate: Number(s.bitrate) || 0, hls: Number(s.hls) ? 1 : 0,
     clickcount: Number(s.clickcount) || 0, custom: s.custom ? 1 : 0,
+    alts: Array.isArray(s.alts) ? s.alts.map(safeUrl).filter(Boolean).slice(0, 6) : [], dups: Math.min(99, Number(s.dups) || 0),
     geo_lat: geoNum(s.geo_lat, 90), geo_long: geoNum(s.geo_long, 180)
   };
 }
@@ -58,13 +59,40 @@ function allowed(s) {
   return true;
 }
 /* da dati grezzi dell'archivio a elenco pulito, senza doppioni */
-function cleanList(arr, seenSet) {
+/* Doppioni: nell'archivio la stessa radio è spesso inserita più volte da utenti diversi
+   (stesso nome a meno di maiuscole/accenti/punteggiatura, stesso paese, o stesso indirizzo dello stream).
+   Si tiene la più ascoltata e gli indirizzi delle altre diventano flussi di riserva. */
+const normName = n => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const normUrl = u => { try { const x = new URL(u); return (x.host + x.pathname).toLowerCase().replace(/\/+$/, '').replace(/^www\./, ''); } catch (e) { return ''; } };
+function dupKeys(s) {
+  const keys = [];
+  const n = normName(s.name);
+  if (n.length >= 3) keys.push('n:' + (s.countrycode || '') + ':' + n);
+  for (const u of [s.url_resolved, s.url]) { const k = normUrl(u); if (k) keys.push('u:' + k); }
+  return keys;
+}
+function mergeDup(keep, s) {
+  for (const u of [s.url_resolved, s.url, ...s.alts].map(safeUrl)) {
+    if (u && u !== safeUrl(keep.url_resolved) && u !== safeUrl(keep.url) && !keep.alts.includes(u) && keep.alts.length < 6) keep.alts.push(u);
+  }
+  keep.dups = Math.min(99, keep.dups + 1 + s.dups);
+  if (!keep.favicon && s.favicon) keep.favicon = s.favicon;
+  if (!hasGeo(keep) && hasGeo(s)) { keep.geo_lat = s.geo_lat; keep.geo_long = s.geo_long; }
+  if (!keep.homepage && s.homepage) keep.homepage = s.homepage;
+}
+function cleanList(arr, seenSet, groups) {
   const seenIds = seenSet || new Set(), out = [];
+  groups = groups || new Map();   // chiave doppione → stazione tenuta (condivisa tra le pagine di una ricerca)
   for (const raw of Array.isArray(arr) ? arr : []) {
     if (!raw || typeof raw !== 'object') continue;
     const s = slim(raw);
     if (!s.stationuuid || seenIds.has(s.stationuuid) || !(safeUrl(s.url_resolved) || safeUrl(s.url)) || !allowed(s)) continue;
-    seenIds.add(s.stationuuid); out.push(s);
+    seenIds.add(s.stationuuid);
+    const keys = s.custom ? [] : dupKeys(s);
+    const keep = keys.map(k => groups.get(k)).find(Boolean);
+    if (keep) { mergeDup(keep, s); keys.forEach(k => { if (!groups.has(k)) groups.set(k, keep); }); continue; }
+    keys.forEach(k => groups.set(k, s));
+    out.push(s);
   }
   return out;
 }

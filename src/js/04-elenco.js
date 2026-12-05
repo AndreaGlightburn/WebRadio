@@ -30,7 +30,7 @@ function rowNode(st, source) {
   meta.append(el('span', 'nm', st.name));
   const where = [flag(st.countrycode), countryName(st.countrycode, st.country)].filter(Boolean).join(' ');
   const tags = st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', ');
-  meta.append(el('span', 'sub', [where, tags].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
+  meta.append(el('span', 'sub', [where, tags, st.dups ? (st.dups + 1) + ' flussi' : ''].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
   main.append(logoNode(st), meta);
   main.addEventListener('click', () => play(st, source));
 
@@ -131,17 +131,63 @@ function searchParams(off) {
   if (query) p.name = query;
   if (prefs.cc && !widened) p.countrycode = prefs.cc;
   if (prefs.tag && !widened) p.tag = prefs.tag;
-  if (prefs.lang && !widened) { p.language = prefs.lang; p.languageExact = 'true'; }
+  if (prefs.lang && !widened) p.language = prefs.lang;   // il campo può elencare più lingue: corrispondenza parziale
   if (prefs.region && prefs.cc && !widened) { p.state = prefs.region; p.stateExact = 'true'; }
   if (prefs.httpsOnly) p.is_https = 'true';
   return p;
 }
 
-let searchCtl = null;   // richiesta in corso: si annulla quando ne parte una nuova
+let searchCtl = null, dupGroups = new Map();
+/* elenco vuoto: si mostrano i filtri attivi (alcuni possono essere fuori vista) e si offre di toglierli */
+function activeFilters() {
+  const f = [];
+  if (query) f.push('nome «' + query + '»');
+  if (prefs.cc) f.push(countryName(prefs.cc));
+  if (prefs.region && prefs.cc) f.push('regione ' + prefs.region);
+  if (prefs.lang) f.push('lingua ' + langLabel(prefs.lang).toLowerCase());
+  if (prefs.tag) f.push('genere ' + genreLabel(prefs.tag).toLowerCase());
+  return f;
+}
+function emptyWithFilters() {
+  const f = activeFilters();
+  stateEl.replaceChildren(el('div', null, 'Nessuna radio trovata' + (f.length ? ' con: ' + f.join(' · ') + '.' : '.')));
+  const extra = f.length - (prefs.cc ? 1 : 0) - (query ? 1 : 0);
+  if (extra > 0) {
+    const b = el('button', 'btn small', 'Togli genere, lingua e regione'); b.type = 'button';
+    b.addEventListener('click', () => {
+      prefs.tag = ''; prefs.lang = ''; prefs.region = ''; savePrefs();
+      $('#lang').value = ''; $('#region').value = '';
+      $('#chips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.tag === '')));
+      showSelectedGenre();
+      loadPage(true);
+    });
+    stateEl.append(b);
+  }
+}
+/* elenco vuoto con «solo HTTPS» attivo: spesso le radio ci sono ma trasmettono solo in http (i conteggi dei filtri le includono) */
+async function explainEmpty(my) {
+  setState('loading');
+  let n = 0;
+  try {
+    const p = searchParams(0); delete p.is_https; p.limit = 60;
+    n = cleanList(await api('stations/search', p, { ttl: 120000 })).length;
+  } catch (e) { n = 0; }
+  if (my !== reqId || view !== 'explore') return;
+  if (!n) return emptyWithFilters();
+  stateEl.replaceChildren(el('div', null, 'Nessuna radio con collegamento sicuro (https). Ce ne sono ' + (n >= 60 ? 'almeno 60' : nf.format(n)) +
+    ' che trasmettono solo in http: qui non suonano, ma puoi aprirle in VLC dalla loro scheda.'));
+  const b = el('button', 'btn small', 'Mostra anche le radio http'); b.type = 'button';
+  b.addEventListener('click', () => {
+    prefs.httpsOnly = false; savePrefs(); $('#optHttps').checked = false;
+    toast('Ora vedi anche le radio solo http. Puoi cambiarlo in ⓘ.');
+    loadPage(true);
+  });
+  stateEl.append(b);
+}   // richiesta in corso: si annulla quando ne parte una nuova
 async function loadPage(reset) {
   if (reset) {
     if (searchCtl) searchCtl.abort();
-    reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set(); widened = false;
+    reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set(); dupGroups = new Map(); widened = false;
     if (view === 'explore') listEl.replaceChildren();
   }
   if (loading || done) return;
@@ -155,7 +201,7 @@ async function loadPage(reset) {
     const batch = Array.isArray(data) ? data : [];
     offset += batch.length;
     if (batch.length < PAGE) done = true;
-    const fresh = cleanList(batch, seen);
+    const fresh = cleanList(batch, seen, dupGroups);
     if (!fresh.length && !results.length && offset === batch.length && query && !widened && (prefs.cc || prefs.tag || prefs.lang)) {
       // nessun risultato nel paese/genere scelto: si riprova in tutto il mondo
       widened = true; offset = 0; done = false; loading = false;
@@ -167,7 +213,9 @@ async function loadPage(reset) {
     loading = false;
     if (view === 'explore') {
       listEl.append(...fresh.map(s => rowNode(s, results)));
-      if (done) setState('text', results.length ? 'Fine dell\'elenco.' : 'Nessuna radio trovata con questi filtri.');
+      if (done && !results.length && prefs.httpsOnly) return explainEmpty(my);
+      if (done && !results.length) return emptyWithFilters();
+      if (done) setState('text', 'Fine dell\'elenco.');
       else setState();
     }
   } catch (e) {

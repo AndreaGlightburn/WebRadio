@@ -9,7 +9,8 @@ function openStation(st, source) {
   const place = [st.state, countryName(st.countrycode, st.country)].filter(Boolean).join(', ');
   $('#stPlace').textContent = (flag(st.countrycode) + ' ' + (place || 'Origine sconosciuta')).trim();
   const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps' : '',
-    st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : ''].filter(Boolean);
+    st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : '',
+    st.dups ? (st.dups + 1) + ' copie nell\'archivio, unite: ' + (st.alts.length ? st.alts.length + ' flussi di riserva' : 'stesso flusso') : ''].filter(Boolean);
   $('#stTech').textContent = tech.join(' · ') || 'Formato non indicato';
   $('#stTags').replaceChildren(...st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 10).map(t => el('span', null, t)));
   syncSheetFav();

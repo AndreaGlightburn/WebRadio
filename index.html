@@ -453,7 +453,7 @@ a.btn[hidden]{display:none}
   <div class="row">
     <button class="btn small" id="btnM3u">Preferiti in formato M3U</button>
   </div>
-  <p class="sig">Etere 1.6 · di Pony10 · mappa © Natural Earth</p>
+  <p class="sig">Etere 1.6.1 · di Pony10 · mappa © Natural Earth</p>
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="dlgInfoClose">Chiudi</button>
   </div>
@@ -633,6 +633,7 @@ function slim(s) {
     countrycode: str(s.countrycode, 2).toUpperCase(), state: str(s.state, 80).trim(), language: str(s.language, 80).trim(), codec: str(s.codec, 12),
     bitrate: Number(s.bitrate) || 0, hls: Number(s.hls) ? 1 : 0,
     clickcount: Number(s.clickcount) || 0, custom: s.custom ? 1 : 0,
+    alts: Array.isArray(s.alts) ? s.alts.map(safeUrl).filter(Boolean).slice(0, 6) : [], dups: Math.min(99, Number(s.dups) || 0),
     geo_lat: geoNum(s.geo_lat, 90), geo_long: geoNum(s.geo_long, 180)
   };
 }
@@ -655,13 +656,40 @@ function allowed(s) {
   return true;
 }
 /* da dati grezzi dell'archivio a elenco pulito, senza doppioni */
-function cleanList(arr, seenSet) {
+/* Doppioni: nell'archivio la stessa radio è spesso inserita più volte da utenti diversi
+   (stesso nome a meno di maiuscole/accenti/punteggiatura, stesso paese, o stesso indirizzo dello stream).
+   Si tiene la più ascoltata e gli indirizzi delle altre diventano flussi di riserva. */
+const normName = n => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const normUrl = u => { try { const x = new URL(u); return (x.host + x.pathname).toLowerCase().replace(/\/+$/, '').replace(/^www\./, ''); } catch (e) { return ''; } };
+function dupKeys(s) {
+  const keys = [];
+  const n = normName(s.name);
+  if (n.length >= 3) keys.push('n:' + (s.countrycode || '') + ':' + n);
+  for (const u of [s.url_resolved, s.url]) { const k = normUrl(u); if (k) keys.push('u:' + k); }
+  return keys;
+}
+function mergeDup(keep, s) {
+  for (const u of [s.url_resolved, s.url, ...s.alts].map(safeUrl)) {
+    if (u && u !== safeUrl(keep.url_resolved) && u !== safeUrl(keep.url) && !keep.alts.includes(u) && keep.alts.length < 6) keep.alts.push(u);
+  }
+  keep.dups = Math.min(99, keep.dups + 1 + s.dups);
+  if (!keep.favicon && s.favicon) keep.favicon = s.favicon;
+  if (!hasGeo(keep) && hasGeo(s)) { keep.geo_lat = s.geo_lat; keep.geo_long = s.geo_long; }
+  if (!keep.homepage && s.homepage) keep.homepage = s.homepage;
+}
+function cleanList(arr, seenSet, groups) {
   const seenIds = seenSet || new Set(), out = [];
+  groups = groups || new Map();   // chiave doppione → stazione tenuta (condivisa tra le pagine di una ricerca)
   for (const raw of Array.isArray(arr) ? arr : []) {
     if (!raw || typeof raw !== 'object') continue;
     const s = slim(raw);
     if (!s.stationuuid || seenIds.has(s.stationuuid) || !(safeUrl(s.url_resolved) || safeUrl(s.url)) || !allowed(s)) continue;
-    seenIds.add(s.stationuuid); out.push(s);
+    seenIds.add(s.stationuuid);
+    const keys = s.custom ? [] : dupKeys(s);
+    const keep = keys.map(k => groups.get(k)).find(Boolean);
+    if (keep) { mergeDup(keep, s); keys.forEach(k => { if (!groups.has(k)) groups.set(k, keep); }); continue; }
+    keys.forEach(k => groups.set(k, s));
+    out.push(s);
   }
   return out;
 }
@@ -839,7 +867,7 @@ function rowNode(st, source) {
   meta.append(el('span', 'nm', st.name));
   const where = [flag(st.countrycode), countryName(st.countrycode, st.country)].filter(Boolean).join(' ');
   const tags = st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', ');
-  meta.append(el('span', 'sub', [where, tags].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
+  meta.append(el('span', 'sub', [where, tags, st.dups ? (st.dups + 1) + ' flussi' : ''].filter(Boolean).join(' · ') || 'Origine sconosciuta'));
   main.append(logoNode(st), meta);
   main.addEventListener('click', () => play(st, source));
 
@@ -940,17 +968,63 @@ function searchParams(off) {
   if (query) p.name = query;
   if (prefs.cc && !widened) p.countrycode = prefs.cc;
   if (prefs.tag && !widened) p.tag = prefs.tag;
-  if (prefs.lang && !widened) { p.language = prefs.lang; p.languageExact = 'true'; }
+  if (prefs.lang && !widened) p.language = prefs.lang;   // il campo può elencare più lingue: corrispondenza parziale
   if (prefs.region && prefs.cc && !widened) { p.state = prefs.region; p.stateExact = 'true'; }
   if (prefs.httpsOnly) p.is_https = 'true';
   return p;
 }
 
-let searchCtl = null;   // richiesta in corso: si annulla quando ne parte una nuova
+let searchCtl = null, dupGroups = new Map();
+/* elenco vuoto: si mostrano i filtri attivi (alcuni possono essere fuori vista) e si offre di toglierli */
+function activeFilters() {
+  const f = [];
+  if (query) f.push('nome «' + query + '»');
+  if (prefs.cc) f.push(countryName(prefs.cc));
+  if (prefs.region && prefs.cc) f.push('regione ' + prefs.region);
+  if (prefs.lang) f.push('lingua ' + langLabel(prefs.lang).toLowerCase());
+  if (prefs.tag) f.push('genere ' + genreLabel(prefs.tag).toLowerCase());
+  return f;
+}
+function emptyWithFilters() {
+  const f = activeFilters();
+  stateEl.replaceChildren(el('div', null, 'Nessuna radio trovata' + (f.length ? ' con: ' + f.join(' · ') + '.' : '.')));
+  const extra = f.length - (prefs.cc ? 1 : 0) - (query ? 1 : 0);
+  if (extra > 0) {
+    const b = el('button', 'btn small', 'Togli genere, lingua e regione'); b.type = 'button';
+    b.addEventListener('click', () => {
+      prefs.tag = ''; prefs.lang = ''; prefs.region = ''; savePrefs();
+      $('#lang').value = ''; $('#region').value = '';
+      $('#chips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.tag === '')));
+      showSelectedGenre();
+      loadPage(true);
+    });
+    stateEl.append(b);
+  }
+}
+/* elenco vuoto con «solo HTTPS» attivo: spesso le radio ci sono ma trasmettono solo in http (i conteggi dei filtri le includono) */
+async function explainEmpty(my) {
+  setState('loading');
+  let n = 0;
+  try {
+    const p = searchParams(0); delete p.is_https; p.limit = 60;
+    n = cleanList(await api('stations/search', p, { ttl: 120000 })).length;
+  } catch (e) { n = 0; }
+  if (my !== reqId || view !== 'explore') return;
+  if (!n) return emptyWithFilters();
+  stateEl.replaceChildren(el('div', null, 'Nessuna radio con collegamento sicuro (https). Ce ne sono ' + (n >= 60 ? 'almeno 60' : nf.format(n)) +
+    ' che trasmettono solo in http: qui non suonano, ma puoi aprirle in VLC dalla loro scheda.'));
+  const b = el('button', 'btn small', 'Mostra anche le radio http'); b.type = 'button';
+  b.addEventListener('click', () => {
+    prefs.httpsOnly = false; savePrefs(); $('#optHttps').checked = false;
+    toast('Ora vedi anche le radio solo http. Puoi cambiarlo in ⓘ.');
+    loadPage(true);
+  });
+  stateEl.append(b);
+}   // richiesta in corso: si annulla quando ne parte una nuova
 async function loadPage(reset) {
   if (reset) {
     if (searchCtl) searchCtl.abort();
-    reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set(); widened = false;
+    reqId++; offset = 0; done = false; loading = false; results = []; seen = new Set(); dupGroups = new Map(); widened = false;
     if (view === 'explore') listEl.replaceChildren();
   }
   if (loading || done) return;
@@ -964,7 +1038,7 @@ async function loadPage(reset) {
     const batch = Array.isArray(data) ? data : [];
     offset += batch.length;
     if (batch.length < PAGE) done = true;
-    const fresh = cleanList(batch, seen);
+    const fresh = cleanList(batch, seen, dupGroups);
     if (!fresh.length && !results.length && offset === batch.length && query && !widened && (prefs.cc || prefs.tag || prefs.lang)) {
       // nessun risultato nel paese/genere scelto: si riprova in tutto il mondo
       widened = true; offset = 0; done = false; loading = false;
@@ -976,7 +1050,9 @@ async function loadPage(reset) {
     loading = false;
     if (view === 'explore') {
       listEl.append(...fresh.map(s => rowNode(s, results)));
-      if (done) setState('text', results.length ? 'Fine dell\'elenco.' : 'Nessuna radio trovata con questi filtri.');
+      if (done && !results.length && prefs.httpsOnly) return explainEmpty(my);
+      if (done && !results.length) return emptyWithFilters();
+      if (done) setState('text', 'Fine dell\'elenco.');
       else setState();
     }
   } catch (e) {
@@ -1154,7 +1230,7 @@ function killHls() { if (hls) { try { hls.destroy(); } catch (e) { /* già chius
 
 function candidates(st) {
   const out = [];
-  for (const raw of [st.url_resolved, st.url]) {
+  for (const raw of [st.url_resolved, st.url, ...(st.alts || [])]) {
     let u = safeUrl(raw);
     if (!u) continue;
     // su pagina HTTPS un flusso HTTP verrebbe bloccato: si tenta la variante sicura
@@ -1864,27 +1940,38 @@ async function openCat(c, force) {
   if (head.getBoundingClientRect().top > window.innerHeight * 0.6) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* Generi: elenco scelto (le etichette più usate dell'archivio sono spesso paesi o parole generiche
+   come «usa» o «music»), con nomi in italiano. */
+const GENRES = [['pop', 'Pop'], ['rock', 'Rock'], ['news', 'Notizie'], ['talk', 'Parlato'], ['hits', 'Successi'], ['dance', 'Dance'],
+  ['jazz', 'Jazz'], ['classical', 'Classica'], ['electronic', 'Elettronica'], ['oldies', 'Oldies'], ['60s', 'Anni 60'], ['70s', 'Anni 70'],
+  ['80s', 'Anni 80'], ['90s', 'Anni 90'], ['italian music', 'Musica italiana'], ['sports', 'Sport'], ['christian', 'Religiose'],
+  ['country', 'Country'], ['latin', 'Latina'], ['reggae', 'Reggae'], ['blues', 'Blues'], ['soul', 'Soul'], ['hip hop', 'Hip hop'],
+  ['metal', 'Metal'], ['folk', 'Folk'], ['chillout', 'Chillout'], ['ambient', 'Ambient'], ['lounge', 'Lounge'], ['kids', 'Bambini']];
+const genreLabel = t => (GENRES.find(g => g[0] === t) || [t, t])[1];
 function chipNode(tag, label) {
   const b = el('button', 'chip', label); b.type = 'button'; b.dataset.tag = tag;
-  b.setAttribute('aria-pressed', String(prefs.tag === tag));
-  b.addEventListener('click', () => {
-    prefs.tag = tag; savePrefs();
-    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.tag === prefs.tag)));
-    loadPage(true);
-  });
+  b.setAttribute('aria-pressed', String((prefs.tag || '') === tag));
+  b.addEventListener('click', () => setGenre(tag));
   return b;
 }
-async function loadTags() {
+function setGenre(tag) {
+  prefs.tag = tag; savePrefs();
+  $('#chips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.tag === prefs.tag)));
+  showSelectedGenre();
+  loadPage(true);
+}
+/* il genere scelto deve sempre vedersi: si porta in vista nella fila scorrevole */
+function showSelectedGenre() {
+  const c = $('#chips').querySelector('.chip[aria-pressed="true"]');
+  if (c) c.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function loadTags() {
   const box = $('#chips');
   box.append(chipNode('', 'Tutti i generi'));
-  let names = ['pop', 'rock', 'news', 'jazz', 'classical', 'dance', 'talk', '80s', 'electronic', 'country', 'hits', 'oldies'];
-  try {
-    const data = await api('tags', { order: 'stationcount', reverse: 'true', limit: 40, hidebroken: 'true' }, { persist: 864e5 });
-    const got = (Array.isArray(data) ? data : []).map(t => str(t && t.name, 40).trim()).filter(n => n.length > 1);
-    if (got.length) names = got;
-  } catch (e) { /* resta l'elenco di base */ }
-  if (prefs.tag && !names.includes(prefs.tag)) names.unshift(prefs.tag);
-  box.append(...names.map(n => chipNode(n, n)));
+  const list = GENRES.slice();
+  if (prefs.tag && !list.some(g => g[0] === prefs.tag)) list.unshift([prefs.tag, prefs.tag]);
+  box.append(...list.map(g => chipNode(g[0], g[1])));
+  setTimeout(showSelectedGenre, 0);
 }
 async function loadStats() {
   try {
@@ -2052,7 +2139,8 @@ function openStation(st, source) {
   const place = [st.state, countryName(st.countrycode, st.country)].filter(Boolean).join(', ');
   $('#stPlace').textContent = (flag(st.countrycode) + ' ' + (place || 'Origine sconosciuta')).trim();
   const tech = [st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps' : '',
-    st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : ''].filter(Boolean);
+    st.language ? 'lingua: ' + st.language : '', httpOnly(st) ? 'solo http' : '',
+    st.dups ? (st.dups + 1) + ' copie nell\'archivio, unite: ' + (st.alts.length ? st.alts.length + ' flussi di riserva' : 'stesso flusso') : ''].filter(Boolean);
   $('#stTech').textContent = tech.join(' · ') || 'Formato non indicato';
   $('#stTags').replaceChildren(...st.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 10).map(t => el('span', null, t)));
   syncSheetFav();

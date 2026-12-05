@@ -78,27 +78,38 @@ async function openCat(c, force) {
   if (head.getBoundingClientRect().top > window.innerHeight * 0.6) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* Generi: elenco scelto (le etichette più usate dell'archivio sono spesso paesi o parole generiche
+   come «usa» o «music»), con nomi in italiano. */
+const GENRES = [['pop', 'Pop'], ['rock', 'Rock'], ['news', 'Notizie'], ['talk', 'Parlato'], ['hits', 'Successi'], ['dance', 'Dance'],
+  ['jazz', 'Jazz'], ['classical', 'Classica'], ['electronic', 'Elettronica'], ['oldies', 'Oldies'], ['60s', 'Anni 60'], ['70s', 'Anni 70'],
+  ['80s', 'Anni 80'], ['90s', 'Anni 90'], ['italian music', 'Musica italiana'], ['sports', 'Sport'], ['christian', 'Religiose'],
+  ['country', 'Country'], ['latin', 'Latina'], ['reggae', 'Reggae'], ['blues', 'Blues'], ['soul', 'Soul'], ['hip hop', 'Hip hop'],
+  ['metal', 'Metal'], ['folk', 'Folk'], ['chillout', 'Chillout'], ['ambient', 'Ambient'], ['lounge', 'Lounge'], ['kids', 'Bambini']];
+const genreLabel = t => (GENRES.find(g => g[0] === t) || [t, t])[1];
 function chipNode(tag, label) {
   const b = el('button', 'chip', label); b.type = 'button'; b.dataset.tag = tag;
-  b.setAttribute('aria-pressed', String(prefs.tag === tag));
-  b.addEventListener('click', () => {
-    prefs.tag = tag; savePrefs();
-    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.tag === prefs.tag)));
-    loadPage(true);
-  });
+  b.setAttribute('aria-pressed', String((prefs.tag || '') === tag));
+  b.addEventListener('click', () => setGenre(tag));
   return b;
 }
-async function loadTags() {
+function setGenre(tag) {
+  prefs.tag = tag; savePrefs();
+  $('#chips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.tag === prefs.tag)));
+  showSelectedGenre();
+  loadPage(true);
+}
+/* il genere scelto deve sempre vedersi: si porta in vista nella fila scorrevole */
+function showSelectedGenre() {
+  const c = $('#chips').querySelector('.chip[aria-pressed="true"]');
+  if (c) c.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function loadTags() {
   const box = $('#chips');
   box.append(chipNode('', 'Tutti i generi'));
-  let names = ['pop', 'rock', 'news', 'jazz', 'classical', 'dance', 'talk', '80s', 'electronic', 'country', 'hits', 'oldies'];
-  try {
-    const data = await api('tags', { order: 'stationcount', reverse: 'true', limit: 40, hidebroken: 'true' }, { persist: 864e5 });
-    const got = (Array.isArray(data) ? data : []).map(t => str(t && t.name, 40).trim()).filter(n => n.length > 1);
-    if (got.length) names = got;
-  } catch (e) { /* resta l'elenco di base */ }
-  if (prefs.tag && !names.includes(prefs.tag)) names.unshift(prefs.tag);
-  box.append(...names.map(n => chipNode(n, n)));
+  const list = GENRES.slice();
+  if (prefs.tag && !list.some(g => g[0] === prefs.tag)) list.unshift([prefs.tag, prefs.tag]);
+  box.append(...list.map(g => chipNode(g[0], g[1])));
+  setTimeout(showSelectedGenre, 0);
 }
 async function loadStats() {
   try {

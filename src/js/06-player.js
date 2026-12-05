@@ -28,7 +28,7 @@ function killHls() { if (hls) { try { hls.destroy(); } catch (e) { /* già chius
 
 function candidates(st) {
   const out = [];
-  for (const raw of [st.url_resolved, st.url]) {
+  for (const raw of [st.url_resolved, st.url, ...(st.alts || [])]) {
     let u = safeUrl(raw);
     if (!u) continue;
     // su pagina HTTPS un flusso HTTP verrebbe bloccato: si tenta la variante sicura

@@ -592,6 +592,59 @@ async def backup_completo_e_link_preferiti(b, api):
     finally:
         STATIONS.pop()
 
+@test
+async def doppioni_uniti(b, api):
+    dup = [st('d1', 'Radio Italia Anni 60', clickcount=50, url='https://a.test/r60.mp3'),
+           st('d2', 'Radio Italia anni 60', clickcount=20, url='https://b.test/stream'),
+           st('d3', 'RADIO ITALIA ANNI 60!', clickcount=5, url='https://c.test/x'),
+           st('d4', 'Radio Italia Anni 60 - Lazio', clickcount=4, url='https://d.test/lazio'),
+           st('d5', 'Altro nome', clickcount=3, url='https://a.test/r60.mp3')]
+    api.search = lambda q: dup
+    ctx, pg, err = await open_app(b, api)
+    names = await pg.locator('#list .nm').all_inner_texts()
+    ok(names == ['Radio Italia Anni 60', 'Radio Italia Anni 60 - Lazio'], f'elenco: {names}')
+    sub = await pg.locator('#list .sub').first.inner_text()
+    ok('4 flussi' in sub, f'riga: {sub}')
+    alts = await pg.evaluate("(() => { const s = JSON.parse(localStorage.getItem('etere.v1.favs')||'[]'); return s; })()")
+    await pg.locator('.fav').first.click()
+    saved = await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.favs'))[0].alts")
+    ok(saved == ['https://b.test/stream', 'https://c.test/x'], f'flussi di riserva salvati: {saved}')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def filtro_vuoto_per_https_spiegato(b, api):
+    def search(q):
+        if q.get('language') == 'amharic':
+            return [] if q.get('is_https') == 'true' else [st('am1', 'Radio Addis', url='http://plain.test/am1', url_resolved='http://plain.test/am1')]
+        return STATIONS
+    api.search = search
+    ctx, pg, err = await open_app(b, api, prefs={'httpsOnly': True, 'lang': 'amharic'})
+    await pg.wait_for_timeout(800)
+    st_txt = await pg.locator('#state').inner_text()
+    ok('solo in http' in st_txt, f'messaggio: {st_txt}')
+    q = [q for h, p, q in api.calls if p.endswith('/stations/search')][0]
+    ok(q.get('language') == 'amharic' and 'languageExact' not in q, f'parametri lingua: {q}')
+    await pg.click('#state button'); await pg.wait_for_timeout(800)
+    ok(await pg.locator('#list .nm').all_inner_texts() == ['Radio Addis'], 'radio http non mostrate dopo il pulsante')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def filtri_nascosti_mostrati_e_azzerabili(b, api):
+    api.search = lambda q: [] if q.get('tag') else STATIONS
+    ctx, pg, err = await open_app(b, api, prefs={'cc': 'IT', 'tag': 'kids', 'httpsOnly': False})
+    txt = await pg.locator('#state').inner_text()
+    ok('genere bambini' in txt and 'Italia' in txt, f'messaggio: {txt}')
+    vis = await pg.evaluate("""(() => { const c = document.querySelector('#chips .chip[aria-pressed="true"]'), r = c.getBoundingClientRect(), p = c.parentElement.getBoundingClientRect();
+        return c.dataset.tag === 'kids' && r.left >= p.left - 1 && r.right <= p.right + 1; })()""")
+    ok(vis, 'genere scelto non visibile nella fila')
+    await pg.click('#state button'); await pg.wait_for_timeout(700)
+    ok(await pg.locator('#list li').count() == 40, 'radio non mostrate dopo aver tolto i filtri')
+    ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.prefs')).cc") == 'IT', 'il paese non doveva cambiare')
+    ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
 # ───────────────────────── esecuzione
 async def main():
     os.makedirs(OUT, exist_ok=True)

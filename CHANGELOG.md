@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 — 2026-12-05 · correzioni da segnalazioni
+- **Radio doppie unite**: la stessa radio inserita più volte nell'archivio (stesso nome a meno di maiuscole, accenti e punteggiatura nello stesso paese, oppure stesso indirizzo di stream) diventa una sola riga, quella più ascoltata, con scritto «N flussi». Gli indirizzi delle copie diventano flussi di riserva: se il primo non parte, il player prova gli altri. Le varianti con nome diverso (es. «… - Lazio») restano separate.
+- **Filtro lingua**: corrispondenza parziale, perché il campo lingua può elencarne più d'una (es. «amharic,english»).
+- **Elenco vuoto spiegato**: se non trova nulla con «solo HTTPS» attivo, controlla se esistono radio solo http e offre «Mostra anche le radio http»; altrimenti elenca i filtri attivi (paese, regione, lingua, genere) e offre di togliere genere, lingua e regione.
+- **Generi**: elenco scelto con nomi in italiano (Notizie, Classica, Anni 80, Musica italiana…) al posto delle etichette più usate dell'archivio, che erano spesso paesi («usa», «united states») o parole generiche («music»). Il genere scelto viene portato in vista nella fila.
+- 3 test nuovi, 30/30 superati. Cache `webradio-1.6.1`. Rollback: commit `9886b8b` (1.6).
+
 ## 1.6 — 2026-12-05 · Fase 2a (dati e gestione)
 
 **Navigazione e tema**
