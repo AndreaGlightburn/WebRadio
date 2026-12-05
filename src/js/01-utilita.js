@@ -114,4 +114,8 @@ function closeDialog(d, fromHistory) {
   if (!fromHistory && history.state && history.state.dlg === d.id) { skipPop++; history.back(); }
 }
 let skipPop = 0;   // passi «indietro» fatti dal codice, da non trattare come navigazione
+let popWaiters = [];
+/* Esegue fn dopo che i passi «indietro» del codice sono stati fatti: serve quando, chiusa una finestra,
+   si apre subito un'altra sezione (altrimenti l'indietro arriverebbe dopo e annullerebbe la navigazione). */
+function afterBack(fn) { if (skipPop > 0) popWaiters.push(fn); else fn(); }
 

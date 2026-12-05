@@ -240,8 +240,8 @@ function showOnMap(st) {
 }
 $('#gNow').addEventListener('click', () => showOnMap(current));
 $('#pWhere').addEventListener('click', () => {
-  if (extFail && current && extFail.id === current.stationuuid) showHttpDialog(current, extFail.url, extFail.insecure);
-  else showOnMap(current);
+  if (mode === 'live' && extFail && current && extFail.id === current.stationuuid) showHttpDialog(current, extFail.url, extFail.insecure);
+  else openFull();
 });
 $('#gNear').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Posizione non disponibile su questo dispositivo.');

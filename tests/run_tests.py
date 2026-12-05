@@ -97,6 +97,20 @@ class Api:
             else: body = {}
             return await route.fulfill(status=200, content_type='application/json',
                                        headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(body))
+        if u.netloc == 'itunes.apple.com':
+            q = dict(up.parse_qsl(u.query)); self.calls.append((u.netloc, u.path, q))
+            if u.path == '/search':
+                body = {'results': [{'collectionId': 111, 'collectionName': 'Il programma di prova', 'artistName': 'Radio Che Suona',
+                                     'artworkUrl600': '', 'primaryGenreName': 'Notizie', 'trackCount': 2},
+                                    {'collectionId': 222, 'collectionName': 'Altro podcast', 'artistName': 'Qualcuno', 'trackCount': 5}]}
+            else:
+                body = {'results': [{'wrapperType': 'track', 'kind': 'podcast', 'collectionId': 111, 'collectionName': 'Il programma di prova', 'artistName': 'Radio Che Suona'},
+                                    {'wrapperType': 'podcastEpisode', 'kind': 'podcast-episode', 'trackId': 9001, 'trackName': 'Puntata uno', 'collectionId': 111,
+                                     'collectionName': 'Il programma di prova', 'episodeUrl': 'https://stream.test/ok1.mp3', 'releaseDate': '2026-11-30T08:00:00Z', 'trackTimeMillis': 3600000},
+                                    {'wrapperType': 'podcastEpisode', 'kind': 'podcast-episode', 'trackId': 9002, 'trackName': 'Puntata senza audio', 'collectionId': 111,
+                                     'collectionName': 'Il programma di prova', 'episodeUrl': 'https://stream.test/ko.mp3', 'releaseDate': '2026-11-20T08:00:00Z', 'trackTimeMillis': 1800000}]}
+            return await route.fulfill(status=200, content_type='application/json',
+                                       headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(body))
         if u.netloc == 'stream.test':
             uid = u.path.strip('/').split('.')[0]
             self.stream_hits.append(uid)
@@ -215,7 +229,9 @@ async def mappa_mostra_la_radio(b, api):
     api.search = lambda q: [GOOD] + STATIONS[:5]
     ctx, pg, err = await open_app(b, api)
     await pg.locator('.st-main').first.click(); await pg.wait_for_timeout(500)
-    await pg.click('#pWhere'); await pg.wait_for_timeout(1100)
+    await pg.click('#pWhere')
+    await pg.wait_for_selector('#dlgPlayer[open]', timeout=5000)
+    await pg.locator('#fpActions button', has_text='mappamondo').click(); await pg.wait_for_timeout(1100)
     info = await pg.locator('#mapInfo').inner_text()
     ok('Radio Che Suona' in info and 'Lombardia' in info, f'info mappa: {info}')
     await pg.screenshot(path=os.path.join(OUT, 'mappa.png'))
@@ -657,6 +673,48 @@ async def condividi_app_da_info(b, api):
     ok(await pg.evaluate('navigator.clipboard.readText()') == link, 'link non copiato')
     await pg.screenshot(path=os.path.join(OUT, 'info.png'))
     ok(not err, f'errori JavaScript: {err}')
+    await ctx.close()
+
+@test
+async def podcast_ricerca_puntata_e_player(b, api):
+    ctx, pg, err = await open_app(b, api)
+    await pg.click('.tab[data-view="podcast"]')
+    await pg.fill('#podQ', 'radio che suona'); await pg.press('#podQ', 'Enter')
+    await pg.wait_for_selector('#podView .st-main', timeout=8000)
+    ok('editore' in await pg.locator('#podView .st').first.inner_text(), 'manca il segno editore sul primo risultato')
+    await pg.locator('#podView .st-main').first.click()
+    await pg.wait_for_selector('#podView .pod-head', timeout=8000)
+    ok(await pg.locator('#podView .st').count() == 2, 'puntate non mostrate')
+    await pg.locator('#podView button', has_text='Segui').click()
+    ok('111' in await pg.evaluate("localStorage.getItem('etere.v1.podFollow')"), 'programma seguito non salvato')
+    await pg.locator('#podView .st-main', has_text='Puntata uno').click()
+    await pg.wait_for_function("!document.querySelector('audio')?.paused || document.querySelector('#pStatus').textContent.includes('/')", timeout=10000)
+    ok(await pg.locator('#pName').inner_text() == 'Puntata uno', 'titolo puntata non nel mini player')
+    await pg.click('#pWhere'); await pg.wait_for_selector('#dlgPlayer[open]', timeout=5000)
+    ok(await pg.locator('#fpSeekBox').is_visible(), 'barra di avanzamento assente per la puntata')
+    ok('15' in await pg.locator('#fpBackLbl').inner_text(), 'manca −15 s')
+    await pg.locator('#fpActions button', has_text='×').first.click()
+    ok(await pg.evaluate("JSON.parse(localStorage.getItem('etere.v1.prefs')).rate") == 1.25, 'velocità non salvata')
+    await pg.click('#fpClose'); await pg.wait_for_timeout(300)
+    await pg.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    ok('9001' in await pg.evaluate("localStorage.getItem('etere.v1.podPos')"), 'posizione puntata non salvata')
+    # Indietro chiude la scheda del programma e torna alla ricerca
+    await pg.go_back(); await pg.wait_for_timeout(300)
+    ok(await pg.locator('#podQ').count() == 1, 'Indietro non torna alla ricerca podcast')
+    ok(not err, f'errori js: {err}')
+    await ctx.close()
+
+@test
+async def podcast_dalla_scheda_radio(b, api):
+    api.search = lambda q: [GOOD] + STATIONS[:3]
+    ctx, pg, err = await open_app(b, api)
+    await pg.locator('.st-info').first.click()
+    await pg.wait_for_selector('#dlgStation[open]')
+    await pg.click('#stPods')
+    await pg.wait_for_selector('#podView .st-main', timeout=8000)
+    ok('#podcast' in pg.url, 'non apre la sezione podcast')
+    ok(any(c[0] == 'itunes.apple.com' and c[1] == '/search' for c in api.calls), 'nessuna ricerca nel catalogo')
+    ok(not err, f'errori js: {err}')
     await ctx.close()
 
 # ───────────────────────── esecuzione

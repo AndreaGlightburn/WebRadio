@@ -107,6 +107,7 @@
   <ul class="list" id="list"></ul>
   <div class="state" id="state" aria-live="polite"></div>
   <div id="sentinel" style="height:1px"></div>
+  <section id="podView" hidden></section>
   <section class="ext" id="extLinks" hidden>
     <h2>Fonti esterne</h2>
     <a href="https://www.liveatc.net/" target="_blank" rel="noopener"><span class="ci">✈️</span><span><b>LiveATC.net</b><small>Torri di controllo e centri radar di tutto il mondo</small></span><i>↗</i></a>
@@ -120,8 +121,8 @@
 <section class="player" id="player" hidden aria-label="Riproduzione">
   <div class="wrap p-in">
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <button type="button" class="p-meta" id="pWhere" aria-label="Mostra sul mappamondo da dove trasmette">
-      <span class="p-name"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2" fill="var(--panel)"/></svg><span id="pName"></span></span>
+    <button type="button" class="p-meta" id="pWhere" aria-label="Apri il player grande">
+      <span class="p-name"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="pName"></span></span>
       <span class="p-status" id="pStatus" aria-live="polite"></span>
     </button>
     <input class="vol" id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
@@ -153,6 +154,9 @@
     </button>
     <button class="tab" data-view="special">
       <svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>Speciali
+    </button>
+    <button class="tab" data-view="podcast">
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Podcast
     </button>
     <button class="tab" data-view="favs">
       <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Preferiti
@@ -208,6 +212,7 @@
     <button class="btn primary small" id="stPlay" type="button">▶ Ascolta</button>
     <button class="btn small" id="stFav" type="button">♥ Preferito</button>
     <button class="btn small" id="stMap" type="button">📍 Sul mappamondo</button>
+    <button class="btn small" id="stPods" type="button">🎙 Podcast</button>
     <button class="btn small" id="stShare" type="button">🔗 Condividi</button>
     <a class="btn small" id="stHome" href="#" target="_blank" rel="noopener">🌐 Sito</a>
     <a class="btn small" id="stReport" href="#" target="_blank" rel="noopener">⚠ Segnala un problema</a>
@@ -217,6 +222,33 @@
   <div class="row" style="justify-content:flex-end">
     <button class="btn primary small" id="stClose" type="button">Chiudi</button>
   </div>
+</dialog>
+
+<dialog id="dlgPlayer" class="fullp" aria-labelledby="fpTitle">
+  <div class="fp-top">
+    <button class="icon-btn" id="fpClose" type="button" aria-label="Chiudi il player grande">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <span id="fpKind" class="fp-kind"></span>
+    <button class="icon-btn" id="fpInfo" type="button" aria-label="Scheda">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+    </button>
+  </div>
+  <div class="fp-art" id="fpArt"></div>
+  <h2 id="fpTitle"></h2>
+  <p id="fpSub" class="fp-sub"></p>
+  <p id="fpStatus" class="fp-status" aria-live="polite"></p>
+  <div class="fp-seek" id="fpSeekBox" hidden>
+    <input type="range" id="fpSeek" min="0" max="1000" value="0" aria-label="Avanzamento della puntata">
+    <div class="fp-times"><span id="fpPos">0:00</span><span id="fpDur">0:00</span></div>
+  </div>
+  <div class="fp-ctrl">
+    <button class="p-btn" id="fpBack" type="button" aria-label="Indietro"><span id="fpBackLbl"></span></button>
+    <button class="p-btn main big" id="fpToggle" type="button" aria-label="Riproduci"><svg viewBox="0 0 24 24" id="fpIcon"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="p-btn" id="fpFwd" type="button" aria-label="Avanti"><span id="fpFwdLbl"></span></button>
+  </div>
+  <div class="fp-actions" id="fpActions"></div>
+  <input class="fp-vol" id="fpVol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
 </dialog>
 
 <dialog id="dlgAsk" aria-labelledby="askT">

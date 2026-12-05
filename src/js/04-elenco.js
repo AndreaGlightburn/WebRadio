@@ -75,7 +75,7 @@ function markCurrent() {
 }
 
 function render() {
-  const titles = { explore: 'Esplora', map: 'Radio della zona', special: 'Radio speciali', favs: 'Preferiti', recent: 'Ascoltate di recente' };
+  const titles = { explore: 'Esplora', map: 'Radio della zona', special: 'Radio speciali', podcast: 'Podcast', favs: 'Preferiti', recent: 'Ascoltate di recente' };
   let title = titles[view];
   if (view === 'favs' && favs.length) title += ' · ' + favs.length;
   if (view === 'map' && mapPoints.length) title += ' · ' + mapPoints.length;
@@ -87,6 +87,8 @@ function render() {
   $('#extLinks').hidden = view !== 'special';
   $('#favTools').hidden = view !== 'favs';
   $('#favTop').hidden = view !== 'favs';
+  $('#podView').hidden = view !== 'podcast';
+  $('#viewTitle').parentElement.hidden = view === 'podcast';
   $('#btnClearRecent').hidden = !(view === 'recent' && recents.length);
   document.querySelectorAll('.tab').forEach(t => {
     if (t.dataset.view === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
@@ -107,6 +109,11 @@ function render() {
     else if (mapError) setState('error', null, () => searchNear(pick.lon, pick.lat, pick.km));
     else setState('text', !pick ? '' : (mapPoints.length ? ''
       : 'Nessuna radio con posizione in quest\'area. Allontana lo zoom e tocca di nuovo per cercare in un raggio più ampio.'));
+    return;
+  }
+  if (view === 'podcast') {
+    listEl.replaceChildren(); setState('text', '');
+    renderPodcast();
     return;
   }
   if (view === 'special') {

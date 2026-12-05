@@ -3,6 +3,7 @@ const audio = new Audio();
 audio.preload = 'none';
 audio.volume = Math.min(1, Math.max(0, Number(prefs.vol) || 1));
 let hls = null, hlsLoader = null, playToken = 0, tryList = [], tryIdx = 0, wantPlaying = false;
+let mode = 'live', curEp = null;   // 'live' = diretta radio, 'pod' = puntata di podcast (vedi 18-podcast.js)
 /* Sessione d'ascolto (T03/T06): una per ogni avvio di una radio.
    played: l'audio è partito almeno una volta → da lì in poi le interruzioni si gestiscono con la riconnessione;
    counted: ascolto già registrato (recenti + clic all'archivio) — una volta sola, al primo audio reale. */
@@ -11,16 +12,22 @@ const RETRY_MS = [1000, 2000, 4000, 8000, 16000, 30000];   // attese tra i tenta
 const STALL_MS = 15000;                                    // audio fermo senza errori per questo tempo → riconnessione
 const PLAY_ICON = '<path d="M8 5v14l11-7z"/>', PAUSE_ICON = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
 
+/* hls.js è servito dallo stesso sito (vendor/), caricato solo al primo flusso HLS; il CDN resta come riserva */
+function loadScript(src) {
+  return new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = () => resolve(true); s.onerror = () => { s.remove(); resolve(false); };
+    document.head.append(s);
+  });
+}
 function loadHls() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (!hlsLoader) {
-    hlsLoader = new Promise(resolve => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
-      s.onload = () => resolve(window.Hls || null);
-      s.onerror = () => { hlsLoader = null; resolve(null); };
-      document.head.append(s);
-    });
+    hlsLoader = (async () => {
+      if (!(await loadScript('vendor/hls.min.js'))) await loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js');
+      if (!window.Hls) hlsLoader = null;
+      return window.Hls || null;
+    })();
   }
   return hlsLoader;
 }
@@ -47,6 +54,7 @@ function setStatus(kind, text) {
   $('#pIcon').innerHTML = active ? PAUSE_ICON : PLAY_ICON;
   $('#pToggle').setAttribute('aria-label', active ? 'Pausa' : 'Riproduci');
   if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = active ? 'playing' : 'paused'; } catch (e) { /* non supportato */ } }
+  updateFull();
 }
 function stationLine(st) {
   return [countryName(st.countrycode, st.country), st.hls ? 'HLS' : (st.codec || '').toUpperCase(), st.bitrate ? st.bitrate + ' kbps' : '']
@@ -70,6 +78,8 @@ function showPlayer(st) {
 }
 
 function play(st, source) {
+  if (mode === 'pod') leavePodcast();
+  mode = 'live'; curEp = null;
   current = st;
   if (source) queue = source;
   store.set('last', st);
@@ -236,10 +246,12 @@ function stop() {
   if (current) setStatus('paused', 'In pausa · ' + stationLine(current));
 }
 function toggle() {
+  if (mode === 'pod') return podToggle();
   if (!current) return;
   if (wantPlaying) stop(); else play(current);     // alla ripresa ci si ricollega alla diretta
 }
 function step(dir) {
+  if (mode === 'pod') return podSkip(dir < 0 ? -15 : 30);
   if (!current || !queue.length) return;
   const i = queue.findIndex(s => s.stationuuid === current.stationuuid);
   const next = queue[(i + dir + queue.length) % queue.length];
@@ -247,6 +259,7 @@ function step(dir) {
 }
 
 audio.addEventListener('playing', () => {
+  if (mode === 'pod') return podEvent('playing');
   if (!current || !wantPlaying || !sess) return;
   sess.played = true; sess.retries = 0;
   clearTimeout(retryTimer); retryTimer = null; waitingOnline = false;
@@ -254,18 +267,20 @@ audio.addEventListener('playing', () => {
   countListen();
   startWatchdog();
 });
-audio.addEventListener('waiting', () => { if (wantPlaying && sess && sess.played) setStatus('loading', 'Buffer in corso…'); });
+audio.addEventListener('waiting', () => { if (mode === 'pod') return podEvent('waiting'); if (wantPlaying && sess && sess.played) setStatus('loading', 'Buffer in corso…'); });
 audio.addEventListener('error', () => {
+  if (mode === 'pod') return podEvent('error');
   if (!wantPlaying || hls || Date.now() - lastReset < 300) return;
   if (sess && sess.played) connectionLost(); else nextCandidate(playToken);
 });
 audio.addEventListener('pause', () => {
+  if (mode === 'pod') return podEvent('pause');
   // pausa decisa dal sistema (cuffie scollegate, chiamata): si rispetta, niente riconnessione
   if (Date.now() - lastReset < 500 || audio.ended || !wantPlaying || !current) return;
   wantPlaying = false; clearTimers();
   setStatus('paused', 'In pausa · ' + stationLine(current));
 });
-audio.addEventListener('ended', () => { if (wantPlaying) connectionLost(); });   // una diretta non dovrebbe finire
+audio.addEventListener('ended', () => { if (mode === 'pod') return podEvent('ended'); if (wantPlaying) connectionLost(); });   // una diretta non dovrebbe finire
 window.addEventListener('offline', () => {
   if (wantPlaying && sess && sess.played) setStatus('loading', 'Connessione assente: la radio riprende appena torna la rete');
 });
@@ -275,10 +290,13 @@ window.addEventListener('online', () => {
 
 if ('mediaSession' in navigator) {
   const set = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) { /* azione non supportata */ } };
-  set('play', () => { if (current && !wantPlaying) play(current); });
-  set('pause', stop);
-  set('stop', stop);
+  set('play', () => { if (mode === 'pod') return podToggle(true); if (current && !wantPlaying) play(current); });
+  set('pause', () => { if (mode === 'pod') return podToggle(false); stop(); });
+  set('stop', () => { if (mode === 'pod') return podToggle(false); stop(); });
   set('previoustrack', () => step(-1));
   set('nexttrack', () => step(1));
+  set('seekbackward', d => { if (mode === 'pod') podSkip(-((d && d.seekOffset) || 15)); });
+  set('seekforward', d => { if (mode === 'pod') podSkip((d && d.seekOffset) || 30); });
+  set('seekto', d => { if (mode === 'pod' && d && isFinite(d.seekTime)) audio.currentTime = d.seekTime; });
 }
 
